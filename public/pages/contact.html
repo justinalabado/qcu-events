@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><title>Contact Admin • QCU Events</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="stylesheet" href="/css/design.css">
+  <style>
+    .type-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-bottom:24px;}
+    .type-btn{border:1.5px solid #e5e7eb;border-radius:12px;padding:14px 10px;text-align:center;cursor:pointer;background:#fff;font-family:var(--font-body);font-size:13px;color:var(--text-secondary);transition:all .15s;}
+    .type-btn:hover{border-color:var(--accent);color:var(--accent);}
+    .type-btn.active{border-color:var(--accent);background:var(--accent-dim);color:var(--accent);font-weight:600;}
+    .type-btn .ico{font-size:20px;display:block;margin-bottom:4px;}
+    .reply-admin{background:#eff6ff;border:1px solid #bfdbfe;border-radius:10px;padding:14px;margin-bottom:10px;}
+    .reply-user{background:#f9fafb;border:1px solid #e5e7eb;border-radius:10px;padding:14px;margin-bottom:10px;}
+    .thread-row{padding:14px 16px;border-radius:12px;border:1.5px solid #e5e7eb;margin-bottom:10px;cursor:pointer;background:#fff;transition:box-shadow .15s;}
+    .thread-row:hover{box-shadow:0 4px 16px rgba(0,0,0,.08);}
+  </style>
+</head>
+<body>
+<div class="page-bg"></div>
+<div id="header-placeholder"></div>
+<div class="page-wrap">
+  <div class="dark-hero"><h1>Contact Admin</h1><p>Send a message, report a problem, or ask for help.</p></div>
+  <div class="panel panel-md">
+    <div class="panel-hero" style="padding-bottom:0;">
+      <div class="d-tabs">
+        <button class="d-tab active" data-tab="new">New Message</button>
+        <button class="d-tab" data-tab="history">My Messages</button>
+      </div>
+    </div>
+    <div id="tab-new" class="panel-body">
+      <div id="new-alert" class="hidden"></div>
+      <p class="d-label" style="margin-bottom:10px;">What is this about?</p>
+      <div class="type-grid">
+        <button class="type-btn active" data-type="general"><span class="ico">💬</span>General</button>
+        <button class="type-btn" data-type="report"><span class="ico">🚨</span>Report</button>
+        <button class="type-btn" data-type="payment"><span class="ico">💳</span>Payment</button>
+        <button class="type-btn" data-type="event"><span class="ico">📅</span>Event</button>
+        <button class="type-btn" data-type="technical"><span class="ico">🔧</span>Technical</button>
+      </div>
+      <div class="fg" style="margin-bottom:14px;">
+        <label class="d-label">Subject *</label>
+        <input class="d-input" type="text" id="msg-subject" placeholder="Brief description of your concern">
+      </div>
+      <div class="fg" style="margin-bottom:20px;">
+        <label class="d-label">Message *</label>
+        <textarea class="d-input" id="msg-body" rows="5" placeholder="Describe your concern in detail. Include any relevant event names, dates, or ticket codes." style="resize:vertical;"></textarea>
+      </div>
+      <button class="d-btn d-btn-primary" id="send-btn" style="width:100%;justify-content:center;">Send Message</button>
+      <div id="sent-ok" class="hidden d-alert d-alert-success" style="margin-top:16px;">✓ Message sent. An admin will reply shortly. Check <strong>My Messages</strong> for replies.</div>
+    </div>
+    <div id="tab-history" class="panel-body hidden">
+      <div id="history-list"><p style="color:var(--text-muted);">Loading…</p></div>
+      <div id="thread-view" style="margin-top:20px;"></div>
+    </div>
+  </div>
+</div>
+
+<script src="/js/header.js"></script>
+<script src="/js/app.js"></script>
+<script>
+let selectedType='general';
+document.querySelectorAll('.d-tab').forEach(t=>t.addEventListener('click',()=>{
+  document.querySelectorAll('.d-tab').forEach(x=>x.classList.remove('active'));
+  document.querySelectorAll('[id^="tab-"]').forEach(p=>p.classList.add('hidden'));
+  t.classList.add('active');
+  document.getElementById('tab-'+t.dataset.tab).classList.remove('hidden');
+  if(t.dataset.tab==='history') loadHistory();
+}));
+document.querySelectorAll('.type-btn').forEach(b=>b.addEventListener('click',()=>{
+  document.querySelectorAll('.type-btn').forEach(x=>x.classList.remove('active'));
+  b.classList.add('active'); selectedType=b.dataset.type;
+}));
+document.getElementById('send-btn').addEventListener('click', async()=>{
+  const subject=document.getElementById('msg-subject').value.trim();
+  const body=document.getElementById('msg-body').value.trim();
+  const al=document.getElementById('new-alert'); al.className='hidden';
+  if(!subject){al.className='d-alert d-alert-error';al.textContent='Please enter a subject.';return;}
+  if(body.length<10){al.className='d-alert d-alert-error';al.textContent='Please write a more detailed message.';return;}
+  const btn=document.getElementById('send-btn'); btn.disabled=true; btn.textContent='Sending…';
+  const res=await API.post('/api/messages',{subject,body,type:selectedType});
+  if(res.ok){document.getElementById('msg-subject').value='';document.getElementById('msg-body').value='';document.getElementById('sent-ok').classList.remove('hidden');toast('Message sent.');}
+  else{al.className='d-alert d-alert-error';al.textContent=res.message;}
+  btn.disabled=false; btn.textContent='Send Message';
+});
+const typeIcons={general:'💬',report:'🚨',payment:'💳',event:'📅',technical:'🔧'};
+async function loadHistory(){
+  const el=document.getElementById('history-list');
+  const msgs=await API.get('/api/messages/mine');
+  if(!msgs.length){el.innerHTML='<p style="color:var(--text-muted);">No messages sent yet.</p>';return;}
+  el.innerHTML=msgs.map(m=>`
+    <div class="thread-row" onclick="loadThread(${m.id})">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+        <div style="display:flex;align-items:center;gap:10px;">
+          <span style="font-size:18px;">${typeIcons[m.type]||'💬'}</span>
+          <div><strong style="font-size:14px;">${m.subject}</strong><p style="font-size:12px;color:var(--text-muted);margin:2px 0 0;">${new Date(m.created_at).toLocaleString('en-PH',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})}</p></div>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          ${m.reply_count>0?`<span style="font-size:12px;color:var(--accent);">💬 ${m.reply_count} repl${m.reply_count>1?'ies':'y'}</span>`:''}
+          <span class="d-badge ${m.status==='open'?'db-pending':'db-approved'}">${m.status}</span>
+        </div>
+      </div>
+    </div>`).join('');
+}
+async function loadThread(msgId){
+  const{message:msg,replies}=await API.get('/api/messages/'+msgId+'/replies');
+  const el=document.getElementById('thread-view');
+  el.innerHTML=`
+    <div class="d-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap;gap:8px;">
+        <h3 style="font-family:var(--font-head);font-weight:700;">${msg.subject}</h3>
+        <span class="d-badge ${msg.status==='open'?'db-pending':'db-approved'}">${msg.status}</span>
+      </div>
+      <div class="reply-user" style="margin-bottom:16px;"><p style="font-size:12px;color:var(--text-muted);margin-bottom:6px;"><strong>You</strong> · ${new Date(msg.created_at).toLocaleString('en-PH')}</p><p style="font-size:14px;">${msg.body.replace(/\n/g,'<br>')}</p></div>
+      ${replies.map(r=>`<div class="${r.role==='admin'?'reply-admin':'reply-user'}"><p style="font-size:12px;color:var(--text-muted);margin-bottom:6px;"><strong>${r.role==='admin'?'Admin':'You'}</strong> · ${new Date(r.created_at).toLocaleString('en-PH')}</p><p style="font-size:14px;">${r.body.replace(/\n/g,'<br>')}</p></div>`).join('')}
+      ${msg.status==='open'?`<hr class="d-sep"><textarea class="d-input" id="reply-body" rows="3" placeholder="Add a reply…" style="resize:vertical;margin-bottom:10px;"></textarea><button class="d-btn d-btn-primary d-btn-sm" id="reply-btn">Send Reply</button>`:`<p style="font-size:13px;color:var(--text-muted);text-align:center;margin-top:12px;">This message has been resolved.</p>`}
+    </div>`;
+  document.getElementById('reply-btn')?.addEventListener('click',async()=>{
+    const body=document.getElementById('reply-body').value.trim(); if(!body) return;
+    const btn=document.getElementById('reply-btn'); btn.disabled=true; btn.textContent='Sending…';
+    const res=await API.post('/api/messages/'+msgId+'/reply',{body});
+    if(res.ok){toast('Reply sent.');loadThread(msgId);}
+    else{toast(res.message,'error');btn.disabled=false;btn.textContent='Send Reply';}
+  });
+  el.scrollIntoView({behavior:'smooth'});
+}
+window.loadThread=loadThread;
+async function init(){await requireLogin('/pages/contact.html');}
+init();
+</script>
+</body>
+</html>

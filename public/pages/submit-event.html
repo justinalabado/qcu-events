@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><title>Submit Event • QCU Events</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="stylesheet" href="/css/design.css">
+</head>
+<body>
+<div class="page-bg"></div>
+<div id="header-placeholder"></div>
+
+<div class="page-wrap">
+  <div class="dark-hero" style="padding-bottom:32px;">
+    <h1>Submit an Event</h1>
+    <p>Fill in the details. An admin will review and approve your event before it goes live.</p>
+  </div>
+
+  <div class="panel panel-md">
+    <div class="panel-body">
+      <div id="alert" class="hidden"></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+        <div style="grid-column:1/-1;" class="fg">
+          <label class="d-label">Event Title *</label>
+          <input class="d-input" type="text" id="title" placeholder="e.g. Engineering Week 2025">
+        </div>
+        <div style="grid-column:1/-1;" class="fg">
+          <label class="d-label">Description</label>
+          <textarea class="d-input" id="description" rows="4" placeholder="What is this event about?" style="resize:vertical;"></textarea>
+        </div>
+        <div class="fg">
+          <label class="d-label">Category *</label>
+          <select class="d-input" id="category">
+            <option value="Academic">Academic</option>
+            <option value="Schoolwide">Schoolwide</option>
+            <option value="Organization">Organization</option>
+            <option value="Competition">Competition</option>
+            <option value="Ticketed">Ticketed</option>
+          </select>
+        </div>
+        <div class="fg">
+          <label class="d-label">Venue *</label>
+          <input class="d-input" type="text" id="venue" placeholder="e.g. Main Auditorium">
+        </div>
+        <div class="fg">
+          <label class="d-label">Event Date *</label>
+          <input class="d-input" type="date" id="event_date">
+        </div>
+        <div class="fg">
+          <label class="d-label">Capacity</label>
+          <input class="d-input" type="number" id="capacity" value="100" min="1">
+        </div>
+        <div class="fg">
+          <label class="d-label">Start Time *</label>
+          <input class="d-input" type="time" id="start_time">
+        </div>
+        <div class="fg">
+          <label class="d-label">End Time</label>
+          <input class="d-input" type="time" id="end_time">
+        </div>
+      </div>
+      <hr class="d-sep">
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px;">
+        <input type="checkbox" id="is_ticketed" style="width:auto;accent-color:var(--accent);">
+        <label for="is_ticketed" style="font-size:14px;font-weight:500;margin:0;">This is a ticketed event (requires payment)</label>
+      </div>
+      <div id="price-group" class="hidden fg">
+        <label class="d-label">Ticket Price (₱)</label>
+        <input class="d-input" type="number" id="ticket_price" min="0" step="0.01" placeholder="0.00">
+      </div>
+      <button class="d-btn d-btn-primary" id="submit-btn" style="width:100%;justify-content:center;margin-top:8px;">Submit for Review</button>
+    </div>
+  </div>
+</div>
+
+<script src="/js/header.js"></script>
+<script src="/js/app.js"></script>
+<script>
+  async function init() {
+    const user = await requireLogin('/pages/submit-event.html');
+    if (!user) return;
+    if (!['organizer','admin'].includes(user.role)) {
+      document.getElementById('alert').className='d-alert d-alert-error';
+      document.getElementById('alert').innerHTML='Only organizers and admins can submit events. <a href="/pages/profile.html">Apply to become an organizer →</a>';
+      document.getElementById('submit-btn').disabled=true;
+    }
+    if (!user.is_verified) {
+      document.getElementById('alert').className='d-alert d-alert-warn';
+      document.getElementById('alert').textContent='Your account must be verified to submit events.';
+      document.getElementById('submit-btn').disabled=true;
+    }
+  }
+  document.getElementById('is_ticketed').addEventListener('change', e =>
+    document.getElementById('price-group').classList.toggle('hidden', !e.target.checked));
+  document.getElementById('submit-btn').addEventListener('click', async () => {
+    const al = document.getElementById('alert'); al.className='hidden';
+    const data = {
+      title:        document.getElementById('title').value.trim(),
+      description:  document.getElementById('description').value.trim(),
+      category:     document.getElementById('category').value,
+      venue:        document.getElementById('venue').value.trim(),
+      event_date:   document.getElementById('event_date').value,
+      start_time:   document.getElementById('start_time').value,
+      end_time:     document.getElementById('end_time').value,
+      capacity:     parseInt(document.getElementById('capacity').value)||100,
+      is_ticketed:  document.getElementById('is_ticketed').checked,
+      ticket_price: parseFloat(document.getElementById('ticket_price').value)||0
+    };
+    if (!data.title||!data.venue||!data.event_date||!data.start_time) {
+      al.className='d-alert d-alert-error'; al.textContent='Please fill in all required fields.'; return;
+    }
+    const btn=document.getElementById('submit-btn'); btn.disabled=true; btn.textContent='Submitting…';
+    const res = await API.post('/api/events', data);
+    if (res.ok) {
+      al.className='d-alert d-alert-success';
+      al.textContent='Event submitted! It will appear once an admin approves it.';
+      btn.textContent='Submitted ✓';
+    } else {
+      al.className='d-alert d-alert-error'; al.textContent=res.message;
+      btn.disabled=false; btn.textContent='Submit for Review';
+    }
+  });
+  init();
+</script>
+</body>
+</html>

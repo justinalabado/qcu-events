@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><title>Browse Events • QCU Events</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="stylesheet" href="/css/design.css">
+  <style>
+    .filter-btn { padding:7px 16px; border-radius:100px; font-size:13px; font-weight:600; font-family:var(--font-body); border:1.5px solid #e5e7eb; background:#fff; cursor:pointer; transition:all .15s; color:var(--text-secondary); }
+    .filter-btn:hover { border-color:var(--accent); color:var(--accent); }
+    .filter-btn.active { background:var(--accent); color:#fff; border-color:var(--accent); }
+    .event-card { text-decoration:none; color:inherit; display:block; background:#fff; border:1.5px solid rgba(0,0,0,.07); border-radius:16px; padding:22px; transition:box-shadow .2s,transform .2s; }
+    .event-card:hover { box-shadow:0 8px 28px rgba(0,0,0,.10); transform:translateY(-2px); }
+    .ev-date { font-size:12px; color:var(--text-muted); margin-bottom:6px; }
+    .ev-title { font-family:var(--font-head); font-size:16px; font-weight:700; margin-bottom:4px; }
+    .ev-venue { font-size:13px; color:var(--text-secondary); margin-bottom:12px; }
+  </style>
+</head>
+<body>
+<div class="page-bg"></div>
+<div id="header-placeholder"></div>
+
+<div class="page-wrap">
+  <div class="dark-hero">
+    <h1>Browse Events</h1>
+    <p>Find and join events at Quezon City University.</p>
+  </div>
+
+  <div class="panel">
+    <div class="panel-hero" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:16px;">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;" id="cat-filters">
+        <button class="filter-btn active" data-cat="">All Events</button>
+        <button class="filter-btn" data-cat="Academic">Academic</button>
+        <button class="filter-btn" data-cat="Schoolwide">Schoolwide</button>
+        <button class="filter-btn" data-cat="Organization">Organization</button>
+        <button class="filter-btn" data-cat="Competition">Competition</button>
+        <button class="filter-btn" data-cat="Ticketed">Ticketed</button>
+      </div>
+      <a href="/pages/submit-event.html" class="d-btn d-btn-primary d-btn-sm" id="submit-btn" style="display:none;">+ Submit Event</a>
+    </div>
+    <div class="panel-body">
+      <div class="d-grid-3" id="events-grid"><p style="color:var(--text-muted);">Loading events…</p></div>
+    </div>
+  </div>
+</div>
+
+<script src="/js/header.js"></script>
+<script src="/js/app.js"></script>
+<script>
+let currentCat = new URLSearchParams(window.location.search).get('cat') || '';
+
+function catBadge(cat) {
+  const m={Academic:'db-academic',Schoolwide:'db-schoolwide',Organization:'db-organization',Competition:'db-competition',Ticketed:'db-ticketed'};
+  return `<span class="d-badge ${m[cat]||''}">${cat}</span>`;
+}
+
+async function loadEvents() {
+  const url = '/api/events' + (currentCat ? '?category='+encodeURIComponent(currentCat) : '');
+  const events = await API.get(url);
+  const grid   = document.getElementById('events-grid');
+  if (!Array.isArray(events) || !events.length) {
+    grid.innerHTML='<p style="color:var(--text-muted);grid-column:1/-1;">No events found.</p>'; return;
+  }
+  grid.innerHTML = events.map(ev=>`
+    <a href="/pages/event-detail.html?id=${ev.id}" class="event-card">
+      <div class="ev-date">${formatDate(ev.event_date)} · ${ev.start_time}</div>
+      <div class="ev-title">${ev.title}</div>
+      <div class="ev-venue">${ev.venue}</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+        ${catBadge(ev.category)}
+        ${ev.is_ticketed?`<span class="d-badge db-ticketed">₱${Number(ev.ticket_price).toFixed(2)}</span>`:`<span class="d-badge db-free">Free</span>`}
+        ${ev.status!=='approved'?`<span class="d-badge db-${ev.status}">${ev.status}</span>`:''}
+      </div>
+    </a>`).join('');
+}
+
+document.getElementById('cat-filters').addEventListener('click', e => {
+  const btn = e.target.closest('[data-cat]'); if (!btn) return;
+  document.querySelectorAll('[data-cat]').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  currentCat = btn.dataset.cat;
+  loadEvents();
+});
+
+async function init() {
+  if (currentCat) {
+    document.querySelectorAll('[data-cat]').forEach(b=>b.classList.remove('active'));
+    const m = document.querySelector(`[data-cat="${currentCat}"]`);
+    if (m) m.classList.add('active');
+  }
+  const d = await API.get('/api/auth/me');
+  if (d.loggedIn && ['organizer','admin'].includes(d.user.role))
+    document.getElementById('submit-btn').style.display='inline-flex';
+  loadEvents();
+}
+init();
+</script>
+</body>
+</html>

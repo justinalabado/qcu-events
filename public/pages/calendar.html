@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>My Calendar • QCU Events</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="stylesheet" href="/css/design.css">
+  <style>
+
+    
+    .cal-event{border-left:4px solid #ddd;border-radius:0 8px 8px 0;padding:14px 18px;margin-bottom:8px;background:#fff;border:1px solid rgba(0,0,0,.07);display:flex;align-items:center;gap:14px;text-decoration:none;color:inherit;transition:box-shadow .15s;}
+    .cal-event:hover{box-shadow:0 2px 10px rgba(0,0,0,.07);}
+    .cal-event.attended{border-left-color:#27ae60;background:#f9fef9;}
+    .cal-event.registered{border-left-color:#2980b9;background:#f5faff;}
+    .cal-event.review{border-left-color:#e67e22;background:#fef9f0;}
+    .cal-event.past{border-left-color:#bbb;background:#fafafa;opacity:.8;}
+    .cal-event.upcoming{border-left-color:#ddd;}
+    .edb{text-align:center;min-width:48px;flex-shrink:0;}
+    .edb .mo{font-size:10px;text-transform:uppercase;color:#888;letter-spacing:.08em;}
+    .edb .dy{font-size:22px;font-weight:bold;line-height:1.1;}
+    .mdiv{font-size:12px;font-weight:bold;color:#999;text-transform:uppercase;letter-spacing:.1em;margin:24px 0 10px;padding-bottom:6px;border-bottom:1px solid #eee;}
+    .spill{font-size:11px;padding:2px 8px;border-radius:99px;font-weight:bold;white-space:nowrap;}
+    .s-attended{background:#eafaf1;color:#1e8449;}
+    .s-registered{background:#eaf4fb;color:#1a5276;}
+    .s-review{background:#fdebd0;color:#784212;}
+    .s-unpaid{background:#fdecea;color:#c0392b;}
+    .s-past{background:#f0f0f0;color:#888;}
+    .s-upcoming{background:#fef9e7;color:#9a7d0a;}
+  
+    .cal-filter-btn {
+      display: inline-flex; align-items: center; gap: 7px;
+      padding: 6px 14px; border-radius: 100px; font-size: 13px; font-weight: 600;
+      border: 1.5px solid #e5e7eb; background: #fff; cursor: pointer;
+      color: #4b5563; transition: all .15s; font-family: inherit;
+    }
+    .cal-filter-btn::before {
+      content: ''; width: 8px; height: 8px; border-radius: 50%;
+      background: var(--dot, #d1d5db); flex-shrink: 0;
+    }
+    .cal-filter-btn:hover { border-color: #111; color: #111; }
+    .cal-filter-btn.active { background: #111; color: #fff; border-color: #111; }
+    .cal-filter-btn.active::before { background: #fff; }
+</style>
+</head>
+<body>
+<div class="page-bg"></div>
+<div id="header-placeholder"></div>
+
+<div class="page-wrap"><div class="panel" style="max-width:900px;">
+  <div class="panel-hero"><h1>My Calendar</h1><p>All campus events. Highlighted ones are events you're registered for.</p></div>
+  <div class="panel-body">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:12px;">
+    <h1>My Calendar</h1>
+    <a href="/pages/events.html" class="btn btn-sm btn-fill">Browse Events →</a>
+  </div>
+  <p style="color:#666;font-size:15px;margin-bottom:24px;">All campus events. Events you're registered for are highlighted.</p>
+
+  <div id="cal-filters" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:20px;">
+    <button class="cal-filter-btn active" data-filter="">All</button>
+    <button class="cal-filter-btn" data-filter="attended" style="--dot:#27ae60;">Attended</button>
+    <button class="cal-filter-btn" data-filter="registered" style="--dot:#2980b9;">Registered</button>
+    <button class="cal-filter-btn" data-filter="review" style="--dot:#e67e22;">Payment Pending</button>
+    <button class="cal-filter-btn" data-filter="upcoming" style="--dot:#f59e0b;">Upcoming</button>
+    <button class="cal-filter-btn" data-filter="past" style="--dot:#9ca3af;">Past</button>
+  </div>Attended</div>
+    <div class="legend-item"><div style="width:12px;height:12px;border-radius:50%;flex-shrink:0;" style="background:#2980b9;"></div>Registered</div>
+    <div class="legend-item"><div style="width:12px;height:12px;border-radius:50%;flex-shrink:0;" style="background:#e67e22;"></div>Payment pending</div>
+    <div class="legend-item"><div style="width:12px;height:12px;border-radius:50%;flex-shrink:0;" style="background:#ddd;border:1px solid #ccc;"></div>Upcoming</div>
+    <div class="legend-item"><div style="width:12px;height:12px;border-radius:50%;flex-shrink:0;" style="background:#bbb;"></div>Past</div>
+  </div>
+
+  <div id="calendar-body"><p style="color:#888;">Loading...</p></div>
+  </div>
+</div>
+</div>
+
+<script src="/js/header.js"></script>
+<script src="/js/app.js"></script>
+<script>
+async function init() {
+  const user = await requireLogin('/pages/calendar.html');
+  if (!user) return;
+
+  // Load all approved events AND user's registrations in parallel
+  const [allEvents, regs] = await Promise.all([
+    API.get('/api/events'),
+    API.get('/api/events/user/all')
+  ]);
+
+  if (!Array.isArray(allEvents) || !allEvents.length) {
+    document.getElementById('calendar-body').innerHTML =
+      `<div style="text-align:center;padding:60px;color:#888;"><p style="font-size:32px;margin-bottom:12px;">📅</p><p>No events yet.</p></div>`;
+    return;
+  }
+
+  // Build a map of event_id → registration for quick lookup
+  const regMap = {};
+  if (Array.isArray(regs)) regs.forEach(r => { regMap[r.event_id] = r; });
+
+  const now = new Date();
+  const grouped = {};
+
+  allEvents.forEach(ev => {
+    const d   = new Date(ev.event_date + 'T00:00:00');
+    const key = d.toLocaleString('en-PH', { year:'numeric', month:'long' });
+    if (!grouped[key]) grouped[key] = [];
+
+    const myReg  = regMap[ev.id];
+    const isPast = d < now;
+
+    let css, pill, pillLabel;
+    if      (myReg && myReg.attended)                                 { css='attended';   pill='s-attended';   pillLabel='Attended'; }
+    else if (myReg && myReg.payment_status==='pending_review')        { css='review';     pill='s-review';     pillLabel='Under Review'; }
+    else if (myReg && myReg.payment_status==='unpaid')                { css='review';     pill='s-unpaid';     pillLabel='Payment Pending'; }
+    else if (myReg && ['paid','free'].includes(myReg.payment_status)) { css='registered'; pill='s-registered'; pillLabel='Registered'; }
+    else if (isPast)                                                   { css='past';       pill='s-past';       pillLabel='Past'; }
+    else                                                               { css='upcoming';   pill='s-upcoming';   pillLabel='Upcoming'; }
+
+    grouped[key].push({ ...ev, myReg, css, pill, pillLabel, d });
+  });
+
+  // Sort months chronologically (newest first so upcoming is at top)
+  const months = Object.keys(grouped).sort((a,b) => {
+    return new Date(grouped[b][0].event_date) - new Date(grouped[a][0].event_date);
+  });
+
+  let html = '';
+  months.forEach(month => {
+    html += `<div class="mdiv">${month}</div>`;
+    grouped[month]
+      .sort((a,b) => b.d - a.d)
+      .forEach(ev => {
+        const mo  = ev.d.toLocaleString('en-PH',{ month:'short' });
+        const day = ev.d.getDate();
+        const link = `/pages/event-detail.html?id=${ev.id}`;
+        html += `
+          <a href="${link}" class="cal-event ${ev.css}">
+            <div class="edb"><div class="mo">${mo}</div><div class="dy">${day}</div></div>
+            <div style="flex:1;min-width:0;">
+              <div style="font-weight:bold;font-size:15px;margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${ev.title}</div>
+              <div style="font-size:13px;color:#666;">${ev.start_time} • ${ev.venue}</div>
+              <div style="margin-top:6px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+                ${categoryBadge(ev.category)}
+                ${ev.is_ticketed
+                  ? `<span class="badge badge-ticketed">₱${Number(ev.ticket_price).toFixed(2)}</span>`
+                  : `<span class="badge badge-free">Free</span>`}
+              </div>
+            </div>
+            <span class="spill ${ev.pill}">${ev.pillLabel}</span>
+          </a>`;
+      });
+  });
+
+  document.getElementById('calendar-body').innerHTML = html;
+}
+
+init();
+
+document.getElementById('cal-filters').addEventListener('click', e => {
+  const btn = e.target.closest('.cal-filter-btn');
+  if (!btn) return;
+  document.querySelectorAll('.cal-filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  const filter = btn.dataset.filter;
+  document.querySelectorAll('.cal-event').forEach(el => {
+    if (!filter) {
+      el.style.display = '';
+    } else {
+      el.style.display = el.classList.contains(filter) ? '' : 'none';
+    }
+  });
+  // Show/hide month dividers if all events under them are hidden
+  document.querySelectorAll('.mdiv').forEach(div => {
+    let sib = div.nextElementSibling;
+    let anyVisible = false;
+    while (sib && !sib.classList.contains('mdiv')) {
+      if (sib.style.display !== 'none') anyVisible = true;
+      sib = sib.nextElementSibling;
+    }
+    div.style.display = anyVisible ? '' : 'none';
+  });
+});
+</script>
+</body>
+</html>

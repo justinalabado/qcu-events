@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Register • QCU Events</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --accent:       #3876BF;
+      --glass-bg:     rgba(255,255,255,0.08);
+      --glass-border: rgba(255,255,255,0.18);
+      --input-bg:     rgba(0,0,0,0.28);
+      --input-border: rgba(255,255,255,0.12);
+      --white:        #ffffff;
+      --muted:        rgba(255,255,255,0.55);
+    }
+    body { min-height:100vh; font-family:'DM Sans',sans-serif; background:#09001a; display:flex; align-items:flex-start; justify-content:center; padding:40px 16px 60px; }
+    .bg { position:fixed; inset:0; z-index:0;
+      background:
+        radial-gradient(ellipse 90% 70% at 20% 110%, #1a0533 0%,transparent 55%),
+        radial-gradient(ellipse 70% 55% at 80% 100%, #0d0a2e 0%,transparent 50%),
+        radial-gradient(ellipse 110% 70% at 50% 90%, #120828 0%,transparent 65%),
+        radial-gradient(ellipse 100% 55% at 50% 5%,  #1e0a40 0%,transparent 60%),
+        linear-gradient(160deg,#0e001f 0%,#07051a 50%,#09001a 100%); }
+    .bg::before { content:''; position:absolute; inset:0;
+      background-image:
+        radial-gradient(1px 1px at 10% 12%,rgba(255,255,255,.85) 0%,transparent 100%),
+        radial-gradient(1px 1px at 25% 7%,rgba(255,255,255,.70) 0%,transparent 100%),
+        radial-gradient(1.5px 1.5px at 40% 22%,rgba(255,255,255,.90) 0%,transparent 100%),
+        radial-gradient(1px 1px at 55% 4%,rgba(255,255,255,.65) 0%,transparent 100%),
+        radial-gradient(1px 1px at 70% 17%,rgba(255,255,255,.80) 0%,transparent 100%),
+        radial-gradient(1.5px 1.5px at 85% 9%,rgba(255,255,255,.90) 0%,transparent 100%),
+        radial-gradient(1px 1px at 14% 40%,rgba(255,255,255,.50) 0%,transparent 100%),
+        radial-gradient(1px 1px at 33% 35%,rgba(255,255,255,.70) 0%,transparent 100%),
+        radial-gradient(2px 2px at 60% 27%,rgba(255,255,255,.85) 0%,transparent 100%),
+        radial-gradient(1.5px 1.5px at 48% 52%,rgba(255,255,255,.75) 0%,transparent 100%),
+        radial-gradient(1px 1px at 88% 62%,rgba(255,255,255,.50) 0%,transparent 100%),
+        radial-gradient(1px 1px at 20% 70%,rgba(200,180,255,.60) 0%,transparent 100%),
+        radial-gradient(2px 2px at 38% 76%,rgba(255,255,255,.80) 0%,transparent 100%),
+        radial-gradient(1.5px 1.5px at 55% 91%,rgba(255,255,255,.70) 0%,transparent 100%); }
+    .bg::after { content:''; position:absolute; inset:0;
+      background:
+        radial-gradient(ellipse 65% 38% at 30% 50%,rgba(88,28,180,.16) 0%,transparent 70%),
+        radial-gradient(ellipse 45% 28% at 70% 38%,rgba(55,15,130,.10) 0%,transparent 65%); }
+
+    .card { position:relative; z-index:10; width:100%; max-width:520px; background:var(--glass-bg); backdrop-filter:blur(20px); -webkit-backdrop-filter:blur(20px); border:1px solid var(--glass-border); border-radius:120px 16px 16px 16px; padding:48px 40px 40px; box-shadow:0 8px 48px rgba(0,0,0,.5),0 1px 0 rgba(255,255,255,.08) inset; animation:rise .7s cubic-bezier(.22,1,.36,1) both; }
+    @keyframes rise { from{opacity:0;transform:translateY(24px) scale(.97)} to{opacity:1;transform:translateY(0) scale(1)} }
+
+    .badge { display:flex; align-items:center; gap:10px; margin-bottom:24px; }
+    .badge-dot { width:34px; height:34px; border-radius:9px; background:linear-gradient(135deg,var(--accent) 0%,#5ba3ff 100%); display:grid; place-items:center; font-size:15px; box-shadow:0 0 14px rgba(56,118,191,.5); }
+    .badge-label { font-family:'Plus Jakarta Sans',system-ui,sans-serif; font-weight:700; font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:rgba(255,255,255,.70); }
+    h2 { font-family:'Plus Jakarta Sans',system-ui,sans-serif; font-weight:800; font-size:24px; color:var(--white); text-align:center; margin-bottom:4px; letter-spacing:-0.03em; line-height:1.2; }
+    .sub { text-align:center; font-size:13px; font-weight:300; color:var(--muted); margin-bottom:26px; }
+
+    .hidden { display:none; }
+    .alert-error { padding:11px 15px; border-radius:10px; font-size:13px; background:rgba(220,38,38,.16); border:1px solid rgba(220,38,38,.38); color:#fca5a5; margin-bottom:14px; }
+
+    .row2 { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+    .fg { margin-bottom:14px; }
+    label { display:block; font-size:11px; font-weight:500; letter-spacing:.07em; text-transform:uppercase; color:rgba(255,255,255,.55); margin-bottom:6px; }
+
+    input { width:100%; padding:11px 16px; background:var(--input-bg); border:1.5px solid var(--input-border); border-radius:12px; font-family:'DM Sans',sans-serif; font-size:14px; color:var(--white); outline:none; transition:border-color .2s,box-shadow .2s; }
+    input::placeholder { color:rgba(255,255,255,.22); }
+    input:focus { border-color:var(--accent); box-shadow:0 0 0 3px rgba(56,118,191,.2); }
+
+    .pw-bar-wrap { height:4px; background:rgba(255,255,255,.10); border-radius:2px; overflow:hidden; margin-bottom:4px; }
+    #pw-bar { height:100%; width:0; transition:width .3s,background .3s; border-radius:2px; }
+    #pw-label { font-size:11px; color:rgba(255,255,255,.35); }
+
+    .upload-area { border:1.5px dashed rgba(255,255,255,.20); border-radius:12px; padding:18px; text-align:center; cursor:pointer; transition:border-color .15s,background .15s; background:rgba(0,0,0,.15); }
+    .upload-area:hover { border-color:var(--accent); background:rgba(56,118,191,.08); }
+    .upload-area .icon { font-size:22px; margin-bottom:5px; }
+    .upload-area p { font-size:12px; color:rgba(255,255,255,.45); margin:0; }
+    .upload-area strong { color:rgba(255,255,255,.75); }
+    #id-preview { width:100%; max-height:160px; object-fit:contain; border-radius:8px; margin-top:10px; display:none; border:1px solid rgba(255,255,255,.15); }
+    .note { font-size:11px; color:rgba(255,255,255,.30); margin-top:5px; }
+
+    .btn { position:relative; width:100%; margin-top:10px; padding:14px 24px; background:#1a1a1a; border:none; border-radius:100px; font-family:'Syne',sans-serif; font-size:14px; font-weight:700; letter-spacing:.04em; color:var(--accent); cursor:pointer; overflow:hidden; transition:color .25s,box-shadow .25s,transform .2s; box-shadow:0 4px 24px rgba(0,0,0,.5); }
+    .btn::before { content:''; position:absolute; top:-20%; left:-120%; width:60%; height:140%; background:linear-gradient(120deg,transparent 20%,rgba(255,255,255,.38) 50%,transparent 80%); transform:skewX(-15deg); transition:left .55s cubic-bezier(.25,.46,.45,.94); }
+    .btn:hover:not(:disabled)::before { left:130%; }
+    .btn:hover:not(:disabled) { color:#fff; transform:translateY(-2px); box-shadow:0 8px 28px rgba(0,0,0,.5),0 0 16px rgba(25,118,237,.3); }
+    .btn:active:not(:disabled) { transform:translateY(0); }
+    .btn:disabled { opacity:.55; cursor:not-allowed; }
+
+    .foot { text-align:center; font-size:13px; margin-top:18px; color:var(--muted); }
+    .foot a { color:var(--white); font-weight:500; text-decoration:none; border-bottom:1px solid rgba(255,255,255,.28); transition:color .2s,border-color .2s; }
+    .foot a:hover { color:#7ab8ff; border-color:#7ab8ff; }
+
+    @media (max-width:520px) {
+      .card { padding:36px 20px 32px; border-radius:80px 14px 14px 14px; }
+      .row2 { grid-template-columns:1fr; gap:0; }
+      h2 { font-size:22px; }
+    }
+  </style>
+</head>
+<body>
+<div class="bg"></div>
+
+<div class="card">
+  <div class="badge">
+    <div class="badge-dot">🎓</div>
+    <span class="badge-label">QCU Events</span>
+  </div>
+
+  <h2>Create Account</h2>
+  <p class="sub">Join QCU Events to register and attend campus events.</p>
+
+  <div id="alert" class="hidden"></div>
+
+  <div class="row2">
+    <div class="fg">
+      <label>Student ID *</label>
+      <input type="text" id="student_id" placeholder="2024-10001">
+    </div>
+    <div class="fg">
+      <label>Full Name *</label>
+      <input type="text" id="full_name" placeholder="Juan dela Cruz">
+    </div>
+  </div>
+
+  <div class="fg">
+    <label>Email Address *</label>
+    <input type="email" id="email" placeholder="your@qcu.edu.ph">
+  </div>
+
+  <div class="row2">
+    <div class="fg">
+      <label>Password *</label>
+      <input type="password" id="password" placeholder="Min. 8 characters">
+    </div>
+    <div class="fg">
+      <label>Confirm Password *</label>
+      <input type="password" id="confirm" placeholder="Repeat password">
+    </div>
+  </div>
+
+  <div style="margin-bottom:14px;margin-top:-6px;">
+    <div class="pw-bar-wrap"><div id="pw-bar"></div></div>
+    <p id="pw-label"></p>
+  </div>
+
+  <div class="fg">
+    <label>School ID Photo *</label>
+    <div class="upload-area" id="upload-area" onclick="document.getElementById('id_image').click()">
+      <div class="icon">🪪</div>
+      <p><strong>Click to upload</strong> or drag and drop</p>
+      <p>JPG or PNG, max 5 MB</p>
+    </div>
+    <input type="file" id="id_image" accept="image/*" style="display:none;">
+    <img id="id-preview" alt="ID preview">
+    <p class="note">Only shown to admins for account verification — never shared publicly.</p>
+  </div>
+
+  <button class="btn" id="reg-btn">Create Account</button>
+  <p class="foot">Already have an account? <a href="/pages/login.html">Sign In</a></p>
+</div>
+
+<script src="/js/app.js"></script>
+<script>
+  document.getElementById('password').addEventListener('input', () => {
+    const pw=document.getElementById('password').value; let s=0;
+    if(pw.length>=8)s++; if(/[A-Z]/.test(pw))s++; if(/[0-9]/.test(pw))s++; if(/[^A-Za-z0-9]/.test(pw))s++;
+    const lvl=[{w:'0%',bg:'transparent',t:''},{w:'25%',bg:'#e74c3c',t:'Weak'},{w:'50%',bg:'#e67e22',t:'Fair'},{w:'75%',bg:'#f1c40f',t:'Good'},{w:'100%',bg:'#27ae60',t:'Strong'}][s];
+    const b=document.getElementById('pw-bar'); b.style.width=lvl.w; b.style.background=lvl.bg;
+    const l=document.getElementById('pw-label'); l.textContent=lvl.t; l.style.color=lvl.bg;
+  });
+
+  const fi=document.getElementById('id_image'), ua=document.getElementById('upload-area');
+  fi.addEventListener('change',()=>{
+    const f=fi.files[0]; if(!f) return;
+    ua.innerHTML=`<div class="icon">✓</div><p><strong>${f.name}</strong></p><p style="color:rgba(255,255,255,.35)">${(f.size/1024).toFixed(0)} KB</p>`;
+    const r=new FileReader(); r.onload=e=>{const i=document.getElementById('id-preview');i.src=e.target.result;i.style.display='block';}; r.readAsDataURL(f);
+  });
+  ua.addEventListener('dragover',e=>{e.preventDefault();ua.style.borderColor='var(--accent)';});
+  ua.addEventListener('dragleave',()=>{ua.style.borderColor='rgba(255,255,255,.20)';});
+  ua.addEventListener('drop',e=>{e.preventDefault();ua.style.borderColor='rgba(255,255,255,.20)';fi.files=e.dataTransfer.files;fi.dispatchEvent(new Event('change'));});
+
+  document.getElementById('reg-btn').addEventListener('click', async () => {
+    const sid=document.getElementById('student_id').value.trim();
+    const fn=document.getElementById('full_name').value.trim();
+    const em=document.getElementById('email').value.trim();
+    const pw=document.getElementById('password').value;
+    const cf=document.getElementById('confirm').value;
+    const al=document.getElementById('alert'); al.className='hidden';
+    const err=m=>{al.className='alert-error';al.textContent=m;};
+    if(!sid||!fn||!em||!pw) return err('All fields are required.');
+    if(pw.length<8) return err('Password must be at least 8 characters.');
+    if(pw!==cf) return err('Passwords do not match.');
+    if(!fi.files[0]) return err('Please upload your school ID photo.');
+    const btn=document.getElementById('reg-btn'); btn.textContent='Creating…'; btn.disabled=true;
+    const form=new FormData();
+    form.append('student_id',sid); form.append('full_name',fn); form.append('email',em);
+    form.append('password',pw); form.append('id_image',fi.files[0]);
+    const res=await(await fetch('/api/auth/register',{method:'POST',body:form})).json();
+    if(res.ok){ window.location.href='/pages/events.html'; }
+    else{ err(res.message); btn.textContent='Create Account'; btn.disabled=false; }
+  });
+</script>
+</body>
+</html>

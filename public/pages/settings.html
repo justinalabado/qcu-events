@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Account Settings • QCU Events</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="stylesheet" href="/css/main.css">
+  <style>
+    .settings-layout { display: flex; gap: 32px; align-items: flex-start; flex-wrap: wrap; }
+    .settings-nav {
+      width: 200px; min-width: 200px;
+      position: sticky; top: 80px;
+    }
+    .settings-nav a {
+      display: block; padding: 9px 14px; border-radius: 7px;
+      font-size: 14px; text-decoration: none; color: #444;
+      transition: background .12s;
+    }
+    .settings-nav a:hover  { background: #f4f4f4; }
+    .settings-nav a.active { background: #222; color: #fff; font-weight: bold; }
+    .settings-main { flex: 1; min-width: 0; max-width: 560px; }
+    .settings-section { display: none; }
+    .settings-section.active { display: block; }
+    .section-title { font-size: 18px; font-weight: bold; margin-bottom: 4px; }
+    .section-sub   { font-size: 14px; color: #888; margin-bottom: 28px; }
+    .avatar-circle {
+      width: 72px; height: 72px; border-radius: 50%;
+      background: #222; color: #fff;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 26px; font-weight: bold; flex-shrink: 0;
+    }
+    .upload-area {
+      border: 2px dashed #ddd; border-radius: 8px;
+      padding: 24px; text-align: center; cursor: pointer;
+      transition: border-color .15s, background .15s; background: #fafafa;
+    }
+    .upload-area:hover { border-color: #222; background: #f4f4f4; }
+    .upload-area p { font-size: 13px; color: #888; margin: 4px 0 0; }
+    #id-preview { width: 100%; max-height: 220px; object-fit: contain;
+                  border-radius: 6px; margin-top: 12px; display: none; border: 1px solid #eee; }
+    .danger-zone { border: 1px solid #f5c6c0; border-radius: 10px; padding: 20px; margin-top: 32px; }
+    .danger-zone h3 { color: #c0392b; margin-bottom: 6px; }
+    .danger-zone p  { font-size: 13px; color: #888; margin-bottom: 14px; }
+  </style>
+</head>
+<body>
+<div id="header-placeholder"></div>
+
+<div class="page" style="max-width:860px;">
+  <div style="display:flex;align-items:center;gap:16px;margin-bottom:36px;">
+    <div class="avatar-circle" id="avatar-circle">?</div>
+    <div>
+      <h1 style="font-size:24px;margin-bottom:2px;" id="header-name">Account Settings</h1>
+      <p style="font-size:14px;color:#888;" id="header-sub"></p>
+    </div>
+  </div>
+
+  <div class="settings-layout">
+    <nav class="settings-nav">
+      <a href="#" class="active" data-sec="profile">Profile</a>
+      <a href="#" data-sec="password">Password</a>
+      <a href="#" data-sec="id-upload">School ID</a>
+    </nav>
+
+    <div class="settings-main">
+
+      <!-- PROFILE -->
+      <div class="settings-section active" id="sec-profile">
+        <p class="section-title">Profile information</p>
+        <p class="section-sub">Update your display name.</p>
+        <div id="profile-alert" class="hidden"></div>
+        <div class="card">
+          <div class="form-group">
+            <label>Full name</label>
+            <input type="text" id="full-name-input" placeholder="Your full name">
+          </div>
+          <div class="form-group">
+            <label>Student ID</label>
+            <input type="text" id="student-id-input" disabled
+              style="background:#f9f9f9;color:#888;cursor:not-allowed;">
+            <p style="font-size:12px;color:#aaa;margin-top:4px;">Student ID cannot be changed. Contact admin if there is an error.</p>
+          </div>
+          <div class="form-group">
+            <label>Email address</label>
+            <input type="text" id="email-input" disabled
+              style="background:#f9f9f9;color:#888;cursor:not-allowed;">
+            <p style="font-size:12px;color:#aaa;margin-top:4px;">Email cannot be changed. Contact admin if needed.</p>
+          </div>
+          <button class="btn btn-fill" id="save-profile-btn">Save changes</button>
+        </div>
+      </div>
+
+      <!-- PASSWORD -->
+      <div class="settings-section" id="sec-password">
+        <p class="section-title">Change password</p>
+        <p class="section-sub">Use a strong password you don't use anywhere else.</p>
+        <div id="pw-alert" class="hidden"></div>
+        <div class="card">
+          <div class="form-group">
+            <label>Current password</label>
+            <input type="password" id="current-pw" placeholder="Enter your current password">
+          </div>
+          <div class="form-group">
+            <label>New password</label>
+            <input type="password" id="new-pw" placeholder="At least 8 characters">
+          </div>
+          <div class="form-group">
+            <label>Confirm new password</label>
+            <input type="password" id="confirm-pw" placeholder="Repeat new password">
+          </div>
+          <div style="margin-bottom:16px;">
+            <p style="font-size:13px;color:#888;margin-bottom:8px;">Password strength:</p>
+            <div style="height:6px;background:#eee;border-radius:3px;overflow:hidden;">
+              <div id="pw-strength-bar" style="height:100%;width:0;transition:width .3s,background .3s;border-radius:3px;"></div>
+            </div>
+            <p id="pw-strength-label" style="font-size:12px;color:#aaa;margin-top:4px;"></p>
+          </div>
+          <button class="btn btn-fill" id="save-pw-btn">Change password</button>
+        </div>
+      </div>
+
+      <!-- SCHOOL ID -->
+      <div class="settings-section" id="sec-id-upload">
+        <p class="section-title">School ID</p>
+        <p class="section-sub">Upload or replace your school ID photo. Admins use this to verify your account.</p>
+        <div id="id-alert" class="hidden"></div>
+        <div class="card">
+          <div id="current-id-wrap" style="margin-bottom:20px;">
+            <p style="font-size:13px;color:#888;margin-bottom:10px;">Current ID on file:</p>
+            <img id="current-id-img" src="" alt="Current ID"
+              style="max-width:100%;max-height:220px;border-radius:8px;border:1px solid #eee;display:none;">
+            <p id="no-id-msg" style="font-size:13px;color:#aaa;">No ID uploaded yet.</p>
+          </div>
+          <div class="upload-area" id="id-upload-area" onclick="document.getElementById('id-file').click()">
+            <div style="font-size:28px;margin-bottom:8px;">🪪</div>
+            <strong style="font-size:14px;">Click to upload a new photo</strong>
+            <p>JPG, PNG up to 5MB</p>
+          </div>
+          <input type="file" id="id-file" accept="image/*" style="display:none;">
+          <img id="id-preview" alt="New ID preview">
+          <button class="btn btn-fill" id="save-id-btn" style="width:100%;margin-top:16px;" disabled>
+            Upload new ID
+          </button>
+          <p style="font-size:12px;color:#aaa;margin-top:8px;text-align:center;">
+            Replacing your ID will reset your verification status. Admin will need to re-verify you.
+          </p>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script src="/js/header.js"></script>
+<script src="/js/app.js"></script>
+<script>
+  let user = null;
+
+  // ── NAV ──────────────────────────────────────────────────────────────────
+  document.querySelectorAll('.settings-nav a').forEach(a => {
+    a.addEventListener('click', e => {
+      e.preventDefault();
+      document.querySelectorAll('.settings-nav a').forEach(x => x.classList.remove('active'));
+      document.querySelectorAll('.settings-section').forEach(x => x.classList.remove('active'));
+      a.classList.add('active');
+      document.getElementById('sec-' + a.dataset.sec).classList.add('active');
+    });
+  });
+
+  // ── LOAD USER ────────────────────────────────────────────────────────────
+  async function init() {
+    user = await requireLogin('/pages/settings.html');
+    if (!user) return;
+
+    document.getElementById('header-name').textContent    = user.full_name;
+    document.getElementById('header-sub').textContent     = user.student_id + ' • ' + user.email;
+    document.getElementById('avatar-circle').textContent  =
+      user.full_name.split(' ').map(w => w[0]).slice(0,2).join('').toUpperCase();
+
+    document.getElementById('full-name-input').value  = user.full_name;
+    document.getElementById('student-id-input').value = user.student_id;
+    document.getElementById('email-input').value      = user.email;
+
+    if (user.id_image) {
+      document.getElementById('current-id-img').src          = '/api/admin/users/' + user.id + '/id-image';
+      document.getElementById('current-id-img').style.display = 'block';
+      document.getElementById('no-id-msg').style.display      = 'none';
+    }
+  }
+
+  // ── PROFILE SAVE ─────────────────────────────────────────────────────────
+  document.getElementById('save-profile-btn').addEventListener('click', async () => {
+    const full_name = document.getElementById('full-name-input').value.trim();
+    const alertEl   = document.getElementById('profile-alert');
+    alertEl.className = 'hidden';
+
+    if (!full_name) {
+      alertEl.className = 'alert alert-error';
+      alertEl.textContent = 'Name cannot be empty.';
+      return;
+    }
+
+    const btn = document.getElementById('save-profile-btn');
+    btn.disabled = true; btn.textContent = 'Saving...';
+
+    const res = await API.post('/api/auth/update-profile', { full_name });
+
+    if (res.ok) {
+      alertEl.className = 'alert alert-success';
+      alertEl.textContent = 'Profile updated successfully.';
+      document.getElementById('header-name').textContent = full_name;
+      document.getElementById('avatar-circle').textContent =
+        full_name.split(' ').map(w => w[0]).slice(0,2).join('').toUpperCase();
+      toast('Profile saved.');
+    } else {
+      alertEl.className = 'alert alert-error';
+      alertEl.textContent = res.message;
+    }
+
+    btn.disabled = false; btn.textContent = 'Save changes';
+  });
+
+  // ── PASSWORD STRENGTH ────────────────────────────────────────────────────
+  document.getElementById('new-pw').addEventListener('input', () => {
+    const pw    = document.getElementById('new-pw').value;
+    const bar   = document.getElementById('pw-strength-bar');
+    const label = document.getElementById('pw-strength-label');
+
+    let score = 0;
+    if (pw.length >= 8)           score++;
+    if (/[A-Z]/.test(pw))         score++;
+    if (/[0-9]/.test(pw))         score++;
+    if (/[^A-Za-z0-9]/.test(pw))  score++;
+
+    const levels = [
+      { w: '0%',   bg: 'transparent', text: '' },
+      { w: '25%',  bg: '#e74c3c',     text: 'Weak' },
+      { w: '50%',  bg: '#e67e22',     text: 'Fair' },
+      { w: '75%',  bg: '#f1c40f',     text: 'Good' },
+      { w: '100%', bg: '#27ae60',     text: 'Strong' },
+    ];
+
+    bar.style.width      = levels[score].w;
+    bar.style.background = levels[score].bg;
+    label.textContent    = levels[score].text;
+    label.style.color    = levels[score].bg;
+  });
+
+  // ── PASSWORD SAVE ─────────────────────────────────────────────────────────
+  document.getElementById('save-pw-btn').addEventListener('click', async () => {
+    const current  = document.getElementById('current-pw').value;
+    const newPw    = document.getElementById('new-pw').value;
+    const confirm  = document.getElementById('confirm-pw').value;
+    const alertEl  = document.getElementById('pw-alert');
+    alertEl.className = 'hidden';
+
+    if (!current || !newPw || !confirm) {
+      alertEl.className = 'alert alert-error';
+      alertEl.textContent = 'All fields are required.';
+      return;
+    }
+    if (newPw.length < 8) {
+      alertEl.className = 'alert alert-error';
+      alertEl.textContent = 'New password must be at least 8 characters.';
+      return;
+    }
+    if (newPw !== confirm) {
+      alertEl.className = 'alert alert-error';
+      alertEl.textContent = 'New passwords do not match.';
+      return;
+    }
+
+    const btn = document.getElementById('save-pw-btn');
+    btn.disabled = true; btn.textContent = 'Updating...';
+
+    const res = await API.post('/api/auth/change-password', {
+      current_password: current,
+      new_password: newPw
+    });
+
+    if (res.ok) {
+      alertEl.className = 'alert alert-success';
+      alertEl.textContent = 'Password changed successfully.';
+      document.getElementById('current-pw').value = '';
+      document.getElementById('new-pw').value     = '';
+      document.getElementById('confirm-pw').value = '';
+      document.getElementById('pw-strength-bar').style.width = '0';
+      document.getElementById('pw-strength-label').textContent = '';
+      toast('Password updated.');
+    } else {
+      alertEl.className = 'alert alert-error';
+      alertEl.textContent = res.message;
+    }
+
+    btn.disabled = false; btn.textContent = 'Change password';
+  });
+
+  // ── ID UPLOAD ─────────────────────────────────────────────────────────────
+  const idFile     = document.getElementById('id-file');
+  const idPreview  = document.getElementById('id-preview');
+  const idSaveBtn  = document.getElementById('save-id-btn');
+  const idUpArea   = document.getElementById('id-upload-area');
+
+  idFile.addEventListener('change', () => {
+    const file = idFile.files[0];
+    if (!file) return;
+    idUpArea.innerHTML = `<div style="font-size:24px;margin-bottom:6px;">✓</div><strong>${file.name}</strong><p>${(file.size/1024).toFixed(0)} KB — ready to upload</p>`;
+    const reader = new FileReader();
+    reader.onload = e => { idPreview.src = e.target.result; idPreview.style.display = 'block'; };
+    reader.readAsDataURL(file);
+    idSaveBtn.disabled = false;
+  });
+
+  idUpArea.addEventListener('dragover', e => { e.preventDefault(); idUpArea.style.borderColor = '#222'; });
+  idUpArea.addEventListener('dragleave', () => { idUpArea.style.borderColor = '#ddd'; });
+  idUpArea.addEventListener('drop', e => {
+    e.preventDefault();
+    idUpArea.style.borderColor = '#ddd';
+    idFile.files = e.dataTransfer.files;
+    idFile.dispatchEvent(new Event('change'));
+  });
+
+  idSaveBtn.addEventListener('click', async () => {
+    const alertEl = document.getElementById('id-alert');
+    alertEl.className = 'hidden';
+
+    if (!idFile.files[0]) {
+      alertEl.className = 'alert alert-error';
+      alertEl.textContent = 'Please select an image first.';
+      return;
+    }
+
+    if (!confirm('Uploading a new ID will reset your verification status and require admin re-approval. Continue?'))
+      return;
+
+    idSaveBtn.disabled = true; idSaveBtn.textContent = 'Uploading...';
+
+    const form = new FormData();
+    form.append('id_image', idFile.files[0]);
+
+    const r   = await fetch('/api/auth/upload-id', { method: 'POST', body: form });
+    const res = await r.json();
+
+    if (res.ok) {
+      alertEl.className = 'alert alert-success';
+      alertEl.textContent = 'ID uploaded. Your account will be re-reviewed by an admin.';
+      document.getElementById('current-id-img').src          = idPreview.src;
+      document.getElementById('current-id-img').style.display = 'block';
+      document.getElementById('no-id-msg').style.display      = 'none';
+      toast('ID uploaded successfully.');
+    } else {
+      alertEl.className = 'alert alert-error';
+      alertEl.textContent = res.message;
+    }
+
+    idSaveBtn.disabled = false; idSaveBtn.textContent = 'Upload new ID';
+  });
+
+  init();
+</script>
+</body>
+</html>

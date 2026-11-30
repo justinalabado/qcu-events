@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>QCU Events</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="stylesheet" href="/css/design.css">
+  <style>
+    .cat-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:12px; margin-top:20px; }
+    .cat-card { background:#fff; border:1.5px solid rgba(0,0,0,.07); border-radius:16px; padding:20px 14px; text-align:center; text-decoration:none; color:var(--text-primary); transition:box-shadow .2s,transform .2s; }
+    .cat-card:hover { box-shadow:0 8px 24px rgba(0,0,0,.10); transform:translateY(-3px); }
+    .cat-card .ico { font-size:28px; margin-bottom:8px; }
+    .cat-card span { font-size:13px; font-weight:700; font-family:var(--font-head); display:block; }
+    .event-link { text-decoration:none; color:inherit; display:block; }
+    .event-meta { font-size:12px; color:var(--text-muted); margin-bottom:6px; }
+    .event-title { font-family:var(--font-head); font-size:16px; font-weight:700; margin-bottom:4px; }
+    .event-venue { font-size:13px; color:var(--text-secondary); margin-bottom:10px; }
+    .faq-item { padding:20px 0; border-bottom:1px solid rgba(0,0,0,.07); }
+    .faq-item:last-child { border-bottom:none; }
+    .faq-item h3 { font-family:var(--font-head); font-size:15px; font-weight:700; margin-bottom:6px; }
+    .faq-item p  { font-size:14px; color:var(--text-secondary); line-height:1.7; }
+    .footer { background:rgba(9,0,26,.95); border-top:1px solid rgba(255,255,255,.08); padding:60px 40px 40px; }
+    .footer-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:40px; max-width:1100px; margin:0 auto; }
+    .footer h3 { font-family:var(--font-head); font-size:14px; font-weight:700; color:var(--white); margin-bottom:10px; }
+    .footer p, .footer a { font-size:13px; color:rgba(255,255,255,.55); text-decoration:none; line-height:1.8; }
+    .footer a:hover { color:var(--white); }
+    .footer-bottom { text-align:center; margin-top:48px; font-size:12px; color:rgba(255,255,255,.28); border-top:1px solid rgba(255,255,255,.07); padding-top:24px; max-width:1100px; margin:48px auto 0; }
+  </style>
+</head>
+<body>
+<div class="page-bg"></div>
+<div id="header-placeholder"></div>
+
+<!-- Hero -->
+<div class="page-wrap" style="padding-top:0;align-items:center;">
+  <div class="dark-hero" style="max-width:720px;">
+    <h1>Find your next event<br>at QCU</h1>
+    <p style="margin-bottom:32px;">Quezon City University brings the campus together. Search, filter, and discover what's happening right now.</p>
+    <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;">
+      <a href="/pages/events.html" class="d-btn d-btn-white">Browse Events</a>
+      <a href="/pages/register.html" class="d-btn d-btn-primary" id="hero-reg-btn">Create Account</a>
+    </div>
+  </div>
+
+  <!-- Upcoming events panel -->
+  <div class="panel" style="max-width:1100px;">
+    <div class="panel-hero" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+      <div>
+        <h1>Upcoming Events</h1>
+        <p>What's happening on campus</p>
+      </div>
+      <a href="/pages/events.html" class="d-btn d-btn-ghost d-btn-sm">View all →</a>
+    </div>
+    <div class="panel-body">
+      <div class="d-grid-3" id="home-events"><p style="color:var(--text-muted);">Loading events…</p></div>
+    </div>
+
+    <!-- Categories -->
+    <div class="panel-body" style="border-top:1px solid rgba(0,0,0,.06);">
+      <h2 style="font-family:var(--font-head);font-size:18px;font-weight:800;margin-bottom:4px;">Browse by Category</h2>
+      <p style="font-size:14px;color:var(--text-secondary);margin-bottom:4px;">Every event at QCU fits into one of these categories.</p>
+      <div class="cat-grid">
+        <a href="/pages/events.html?cat=Academic" class="cat-card"><div class="ico">📚</div><span>Academic</span></a>
+        <a href="/pages/events.html?cat=Schoolwide" class="cat-card"><div class="ico">🏫</div><span>Schoolwide</span></a>
+        <a href="/pages/events.html?cat=Organization" class="cat-card"><div class="ico">👥</div><span>Organization</span></a>
+        <a href="/pages/events.html?cat=Competition" class="cat-card"><div class="ico">🏆</div><span>Competition</span></a>
+        <a href="/pages/events.html?cat=Ticketed" class="cat-card"><div class="ico">🎟</div><span>Ticketed</span></a>
+      </div>
+    </div>
+
+    <!-- FAQ -->
+    <div class="panel-body" style="border-top:1px solid rgba(0,0,0,.06);" id="about">
+      <h2 style="font-family:var(--font-head);font-size:18px;font-weight:800;margin-bottom:20px;">Frequently Asked Questions</h2>
+      <div class="faq-item"><h3>How do I register for an event?</h3><p>Create a free account, browse events, and click Register on any event page. Free events are instant. Ticketed events require payment before your spot is confirmed.</p></div>
+      <div class="faq-item"><h3>How do ticketed events work?</h3><p>Pay via GCash and submit your reference number. An admin verifies it and your digital ticket with QR code is issued once confirmed.</p></div>
+      <div class="faq-item"><h3>What is account verification?</h3><p>After registering, an admin reviews your school ID and verifies your identity. Unverified accounts can browse but cannot register or submit events.</p></div>
+      <div class="faq-item"><h3>How do I submit my own event?</h3><p>Apply to become an organizer in your profile settings. Once approved, you can submit events for admin review and publication.</p></div>
+      <div class="faq-item"><h3>Where is my ticket?</h3><p>Go to your profile and click any registration to see your QR code ticket. You can also print it directly from the event detail page.</p></div>
+    </div>
+  </div>
+</div>
+
+<!-- Footer -->
+<div class="footer" style="position:relative;z-index:10;">
+  <div class="footer-grid">
+    <div><h3>Need help?</h3><p>Reach out and we'll point you in the right direction.</p><a href="/pages/contact.html">Contact us →</a></div>
+    <div><h3>Ready to explore?</h3><p>Browse the calendar and find something that calls to you.</p><a href="/pages/events.html">Browse events →</a></div>
+    <div><h3>Have an event to share?</h3><p>Apply to become an organizer and get your event on the calendar.</p><a href="/pages/profile.html">Apply →</a></div>
+    <div><h3>Connect</h3><p>events@qcu.edu.ph<br>+63 (2) 8426-1111<br>Quezon City University</p></div>
+  </div>
+  <p class="footer-bottom">© 2025 Quezon City University. All rights reserved.</p>
+</div>
+
+<script src="/js/header.js"></script>
+<script src="/js/app.js"></script>
+<script>
+function catBadge(cat) {
+  const m={Academic:'db-academic',Schoolwide:'db-schoolwide',Organization:'db-organization',Competition:'db-competition',Ticketed:'db-ticketed'};
+  return `<span class="d-badge ${m[cat]||''}">${cat}</span>`;
+}
+async function init() {
+  const d = await API.get('/api/auth/me');
+  if (d.loggedIn) document.getElementById('hero-reg-btn').style.display='none';
+  const events = await API.get('/api/events');
+  const grid   = document.getElementById('home-events');
+  const latest = Array.isArray(events) ? events.slice(0,6) : [];
+  if (!latest.length) { grid.innerHTML='<p style="color:var(--text-muted);">No upcoming events yet.</p>'; return; }
+  grid.innerHTML = latest.map(ev=>`
+    <a href="/pages/event-detail.html?id=${ev.id}" class="d-card d-card-link">
+      <div class="event-meta">${formatDate(ev.event_date)} · ${ev.start_time}</div>
+      <div class="event-title">${ev.title}</div>
+      <div class="event-venue">${ev.venue}</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        ${catBadge(ev.category)}
+        ${ev.is_ticketed?`<span class="d-badge db-ticketed">₱${Number(ev.ticket_price).toFixed(2)}</span>`:`<span class="d-badge db-free">Free</span>`}
+      </div>
+    </a>`).join('');
+}
+init();
+</script>
+</body>
+</html>

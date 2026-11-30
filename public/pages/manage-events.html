@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Manage Events • QCU Events</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="stylesheet" href="/css/design.css">
+  <style>
+    .event-row {
+      border: 1px solid #eee; border-radius: 10px; padding: 20px;
+      margin-bottom: 14px; display: flex; gap: 16px;
+      align-items: flex-start; flex-wrap: wrap;
+    }
+    .event-row:hover { box-shadow: 0 2px 12px rgba(0,0,0,.06); }
+    .event-row .meta { flex: 1; min-width: 200px; }
+    .event-row .actions { display: flex; gap: 8px; flex-wrap: wrap; flex-shrink: 0; }
+
+    /* ── MODAL ── */
+    .modal-overlay {
+      position: fixed; inset: 0; background: rgba(0,0,0,.55);
+      z-index: 500; display: flex; align-items: flex-start;
+      justify-content: center; padding: 40px 16px; overflow-y: auto;
+    }
+    .modal-box {
+      background: #fff; border-radius: 12px; width: 100%; max-width: 620px;
+      padding: 28px; position: relative;
+    }
+    .modal-close {
+      position: absolute; top: 16px; right: 16px;
+      background: none; border: none; font-size: 20px;
+      cursor: pointer; color: #888; line-height: 1;
+    }
+    .modal-close:hover { color: #222; }
+
+    .co-org-row {
+      display: flex; align-items: center; gap: 12px;
+      padding: 10px 14px; border-radius: 8px;
+      border: 1px solid #eee; margin-bottom: 8px;
+      font-size: 14px;
+    }
+    .co-org-row .co-name { flex: 1; }
+  </style>
+</head>
+<body>
+<div class="page-bg"></div>
+<div id="header-placeholder"></div>
+
+<div class="page-wrap"><div class="panel" style="max-width:960px;">
+  <div class="panel-hero">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:12px;">
+    <div>
+      <h1>Manage events</h1>
+      <p style="color:#666;font-size:14px;">Events you created or have been added to as a co-organizer.</p>
+    </div>
+    <a href="/pages/submit-event.html" class="btn btn-fill" id="submit-btn" style="display:none;">+ New event</a>
+  </div>
+
+  </div>
+  <div class="panel-body">
+<div class="d-tabs" style="margin-bottom:24px;">
+    <button class="d-tab active" data-tab="my-events">My events</button>
+    <button class="d-tab" data-tab="co-events">Co-organizing</button>
+  </div>
+
+  <div id="tab-my-events">
+    <div id="my-events-list"><p style="color:#888;">Loading...</p></div>
+  </div>
+  <div id="tab-co-events" class="hidden">
+    <div id="co-events-list"><p style="color:#888;">Loading...</p></div>
+  </div>
+</div>
+
+<!-- EDIT MODAL -->
+<div class="modal-overlay hidden" id="edit-modal">
+  <div class="modal-box">
+    <button class="modal-close" onclick="closeModal('edit-modal')">✕</button>
+    <h2 style="margin-bottom:20px;">Edit event</h2>
+    <div id="edit-alert" class="hidden"></div>
+    <input type="hidden" id="edit-event-id">
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
+      <div class="fg" style="margin-bottom:14px;" style="grid-column:1/-1;">
+        <label>Event title *</label>
+        <input type="text" id="edit-title">
+      </div>
+      <div class="fg" style="margin-bottom:14px;" style="grid-column:1/-1;">
+        <label>Description</label>
+        <textarea id="edit-description" rows="3"
+          class="d-input" style="resize:vertical;"></textarea>
+      </div>
+      <div class="fg" style="margin-bottom:14px;">
+        <label>Category</label>
+        <select id="edit-category">
+          <option value="Academic">Academic</option>
+          <option value="Schoolwide">Schoolwide</option>
+          <option value="Organization">Organization</option>
+          <option value="Competition">Competition</option>
+          <option value="Ticketed">Ticketed</option>
+        </select>
+      </div>
+      <div class="fg" style="margin-bottom:14px;">
+        <label>Venue *</label>
+        <input type="text" id="edit-venue">
+      </div>
+      <div class="fg" style="margin-bottom:14px;">
+        <label>Date *</label>
+        <input type="date" id="edit-date">
+      </div>
+      <div class="fg" style="margin-bottom:14px;">
+        <label>Capacity</label>
+        <input type="number" id="edit-capacity" min="1">
+      </div>
+      <div class="fg" style="margin-bottom:14px;">
+        <label>Start time *</label>
+        <input type="time" id="edit-start">
+      </div>
+      <div class="fg" style="margin-bottom:14px;">
+        <label>End time</label>
+        <input type="time" id="edit-end">
+      </div>
+      <div class="fg" style="margin-bottom:14px;" style="display:flex;align-items:center;gap:10px;">
+        <input type="checkbox" id="edit-ticketed" style="width:auto;">
+        <label for="edit-ticketed" style="margin:0;">Ticketed event</label>
+      </div>
+      <div class="fg" style="margin-bottom:14px;" id="edit-price-group">
+        <label>Ticket price (₱)</label>
+        <input type="number" id="edit-price" min="0" step="0.01">
+      </div>
+    </div>
+    <button class="d-btn d-btn-primary" id="save-edit-btn" style="width:100%;justify-content:center;margin-top:8px;" style="width:100%;margin-top:8px;">Save changes</button>
+  </div>
+</div>
+
+<!-- CO-ORGANIZER MODAL -->
+<div class="modal-overlay hidden" id="co-org-modal">
+  <div class="modal-box">
+    <button class="modal-close" onclick="closeModal('co-org-modal')">✕</button>
+    <h2 style="margin-bottom:6px;">Co-organizers</h2>
+    <p style="font-size:14px;color:#666;margin-bottom:20px;" id="co-org-event-title"></p>
+    <input type="hidden" id="co-org-event-id">
+
+    <div id="co-org-alert" class="hidden"></div>
+    <div id="co-org-list" style="margin-bottom:20px;"></div>
+
+    <div class="card" style="background:#fafafa;">
+      <p style="font-size:13px;font-weight:bold;margin-bottom:10px;">Add a co-organizer</p>
+      <div style="display:flex;gap:8px;">
+        <input type="text" id="co-org-input" placeholder="Enter their Student ID"
+               style="flex:1;padding:9px 12px;border:1px solid #ddd;border-radius:6px;font-size:14px;font-family:inherit;">
+        <button class="d-btn d-btn-primary" id="add-co-org-btn">Add</button>
+      </div>
+      <p style="font-size:12px;color:#888;margin-top:6px;">
+        The user must have a verified account. They'll be notified once added.
+      </p>
+    </div>
+  </div>
+</div>
+
+<script src="/js/header.js"></script>
+<script src="/js/app.js"></script>
+<script>
+let currentUser = null;
+let allEvents   = [];
+
+// ── TABS ─────────────────────────────────────────────────────────────────
+document.querySelectorAll('.d-tab[data-tab]').forEach(tab => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.d-tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('[id^="tab-"]').forEach(p => p.classList.add('hidden'));
+    tab.classList.add('active');
+    document.getElementById('tab-' + tab.dataset.tab).classList.remove('hidden');
+  });
+});
+
+// ── INIT ─────────────────────────────────────────────────────────────────
+async function init() {
+  currentUser = await requireLogin('/pages/manage-events.html');
+  if (!currentUser) return;
+
+  // Only organizers/admins can post new events
+  if (['organizer','admin'].includes(currentUser.role)) {
+    document.getElementById('submit-btn').style.display = 'inline-block';
+  }
+
+  loadManagedEvents();
+}
+
+async function loadManagedEvents() {
+  const events = await API.get('/api/events/managed');
+  allEvents = Array.isArray(events) ? events : [];
+
+  const myOwn  = allEvents.filter(e => e.submitted_by === currentUser.id);
+  const coOrgs = allEvents.filter(e => e.submitted_by !== currentUser.id);
+
+  renderEventList('my-events-list', myOwn, true);
+  renderEventList('co-events-list', coOrgs, false);
+
+  // Update tab labels with counts
+  document.querySelector('[data-tab="my-events"]').textContent =
+    `My Events (${myOwn.length})`;
+  document.querySelector('[data-tab="co-events"]').textContent =
+    `Co-Organizing (${coOrgs.length})`;
+}
+
+function renderEventList(containerId, events, isOwner) {
+  const el = document.getElementById(containerId);
+  if (!events.length) {
+    el.innerHTML = isOwner
+      ? `<p style="color:#888;">You haven't created any events yet.
+           ${['organizer','admin'].includes(currentUser.role)
+             ? '<a href="/pages/submit-event.html">Submit one →</a>' : ''}</p>`
+      : `<p style="color:#888;">You haven't been added as a co-organizer to any events yet.</p>`;
+    return;
+  }
+  el.innerHTML = events.map(ev => `
+    <div class="d-card" style="margin-bottom:12px;display:flex;align-items:flex-start;gap:16px;flex-wrap:wrap;">
+      <div class="meta">
+        <div style="display:flex;gap:8px;margin-bottom:6px;flex-wrap:wrap;">
+          ${categoryBadge(ev.category)}
+          <span class="badge badge-${ev.status}">${ev.status}</span>
+          ${ev.is_ticketed
+            ? `<span class="badge badge-ticketed">₱${Number(ev.ticket_price).toFixed(2)}</span>`
+            : ''}
+        </div>
+        <h3 style="margin-bottom:4px;">${ev.title}</h3>
+        <p style="font-size:13px;color:#666;">
+          ${formatDate(ev.event_date)} • ${ev.start_time} • ${ev.venue}
+        </p>
+        ${!isOwner
+          ? `<p style="font-size:12px;color:#2980b9;margin-top:4px;">
+               Co-organizer — can edit event details only
+             </p>` : ''}
+      </div>
+      <div class="actions">
+        <a href="/pages/event-detail.html?id=${ev.id}" class="btn btn-sm">View</a>
+        <button class="d-btn d-btn-ghost d-btn-sm" onclick="openEditModal(${ev.id})">Edit</button>
+        ${isOwner || currentUser.role === 'admin'
+          ? `<button class="d-btn d-btn-accent d-btn-sm" onclick="openCoOrgModal(${ev.id}, '${ev.title.replace(/'/g,"\\'")}')">
+               Co-organizers
+             </button>` : ''}
+      </div>
+    </div>
+  `).join('');
+}
+
+// ── EDIT MODAL ────────────────────────────────────────────────────────────
+async function openEditModal(eventId) {
+  const ev = await API.get('/api/events/' + eventId);
+  if (!ev.id) { toast('Event not found.', 'error'); return; }
+
+  document.getElementById('edit-event-id').value    = ev.id;
+  document.getElementById('edit-title').value       = ev.title;
+  document.getElementById('edit-description').value = ev.description || '';
+  document.getElementById('edit-category').value    = ev.category;
+  document.getElementById('edit-venue').value       = ev.venue;
+  document.getElementById('edit-date').value        = ev.event_date;
+  document.getElementById('edit-capacity').value    = ev.capacity;
+  document.getElementById('edit-start').value       = ev.start_time;
+  document.getElementById('edit-end').value         = ev.end_time || '';
+  document.getElementById('edit-ticketed').checked  = ev.is_ticketed === 1;
+  document.getElementById('edit-price').value       = ev.ticket_price || '';
+
+  document.getElementById('edit-price-group').style.display =
+    ev.is_ticketed ? 'block' : 'none';
+  document.getElementById('edit-alert').className = 'hidden';
+
+  document.getElementById('edit-modal').classList.remove('hidden');
+}
+
+document.getElementById('edit-ticketed').addEventListener('change', e => {
+  document.getElementById('edit-price-group').style.display = e.target.checked ? 'block' : 'none';
+});
+
+document.getElementById('save-edit-btn').addEventListener('click', async () => {
+  const id  = document.getElementById('edit-event-id').value;
+  const al  = document.getElementById('edit-alert');
+  al.className = 'hidden';
+
+  const payload = {
+    title:        document.getElementById('edit-title').value.trim(),
+    description:  document.getElementById('edit-description').value.trim(),
+    category:     document.getElementById('edit-category').value,
+    venue:        document.getElementById('edit-venue').value.trim(),
+    event_date:   document.getElementById('edit-date').value,
+    start_time:   document.getElementById('edit-start').value,
+    end_time:     document.getElementById('edit-end').value || null,
+    capacity:     parseInt(document.getElementById('edit-capacity').value) || 100,
+    is_ticketed:  document.getElementById('edit-ticketed').checked,
+    ticket_price: parseFloat(document.getElementById('edit-price').value) || 0,
+  };
+
+  if (!payload.title || !payload.venue || !payload.event_date || !payload.start_time) {
+    al.className = 'alert alert-error';
+    al.textContent = 'Title, venue, date and start time are required.';
+    return;
+  }
+
+  const btn = document.getElementById('save-edit-btn');
+  btn.disabled = true; btn.textContent = 'Saving...';
+
+  const res = await API.patch('/api/events/' + id, payload);
+  if (res.ok) {
+    toast('Event updated.');
+    closeModal('edit-modal');
+    loadManagedEvents();
+  } else {
+    al.className = 'alert alert-error'; al.textContent = res.message;
+  }
+  btn.disabled = false; btn.textContent = 'Save changes';
+});
+
+// ── CO-ORGANIZER MODAL ────────────────────────────────────────────────────
+async function openCoOrgModal(eventId, eventTitle) {
+  document.getElementById('co-org-event-id').value   = eventId;
+  document.getElementById('co-org-event-title').textContent = eventTitle;
+  document.getElementById('co-org-alert').className  = 'hidden';
+  document.getElementById('co-org-input').value      = '';
+  document.getElementById('co-org-modal').classList.remove('hidden');
+  loadCoOrgs(eventId);
+}
+
+async function loadCoOrgs(eventId) {
+  const el   = document.getElementById('co-org-list');
+  const orgs = await API.get('/api/events/' + eventId + '/organizers');
+
+  if (!Array.isArray(orgs) || !orgs.length) {
+    el.innerHTML = `<p style="font-size:13px;color:#888;margin-bottom:4px;">No co-organizers added yet.</p>`;
+    return;
+  }
+
+  el.innerHTML = orgs.map(o => `
+    <div class="co-org-row">
+      <div class="co-name">
+        <strong>${o.full_name}</strong>
+        <span class="badge badge-academic" style="margin-left:6px;font-size:11px;">${o.title || 'student'}</span>
+        <br>
+        <span style="font-size:12px;color:#888;font-family:monospace;">${o.student_id}</span>
+      </div>
+      <button class="d-btn d-btn-danger d-btn-sm"
+              onclick="removeCoOrg(${eventId}, ${o.id}, '${o.full_name.replace(/'/g,"\\'")}')">
+        Remove
+      </button>
+    </div>
+  `).join('');
+}
+
+document.getElementById('add-co-org-btn').addEventListener('click', async () => {
+  const eventId  = document.getElementById('co-org-event-id').value;
+  const studentId = document.getElementById('co-org-input').value.trim();
+  const al = document.getElementById('co-org-alert');
+  al.className = 'hidden';
+
+  if (!studentId) {
+    al.className = 'alert alert-error'; al.textContent = 'Please enter a Student ID.';
+    return;
+  }
+
+  const btn = document.getElementById('add-co-org-btn');
+  btn.disabled = true; btn.textContent = 'Adding...';
+
+  const res = await API.post('/api/events/' + eventId + '/organizers', { studentId });
+
+  if (res.ok) {
+    toast(res.user.full_name + ' added as co-organizer.');
+    document.getElementById('co-org-input').value = '';
+    loadCoOrgs(eventId);
+  } else {
+    al.className = 'alert alert-error'; al.textContent = res.message;
+  }
+  btn.disabled = false; btn.textContent = 'Add';
+});
+
+document.getElementById('co-org-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') document.getElementById('add-co-org-btn').click();
+});
+
+async function removeCoOrg(eventId, userId, name) {
+  if (!confirm('Remove ' + name + ' as co-organizer?')) return;
+  const res = await API.del('/api/events/' + eventId + '/organizers/' + userId);
+  if (res.ok) { toast(name + ' removed.'); loadCoOrgs(eventId); }
+  else toast(res.message, 'error');
+}
+window.removeCoOrg = removeCoOrg;
+
+// ── MODAL HELPERS ─────────────────────────────────────────────────────────
+window.openEditModal   = openEditModal;
+window.openCoOrgModal  = openCoOrgModal;
+window.closeModal = function(id) {
+  document.getElementById(id).classList.add('hidden');
+};
+
+// Close on overlay click
+document.querySelectorAll('.modal-overlay').forEach(overlay => {
+  overlay.addEventListener('click', e => {
+    if (e.target === overlay) overlay.classList.add('hidden');
+  });
+});
+
+// Close on Escape
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape')
+    document.querySelectorAll('.modal-overlay').forEach(o => o.classList.add('hidden'));
+});
+
+init();
+</script>
+</body>
+</html>

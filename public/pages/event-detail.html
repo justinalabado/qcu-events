@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Event • QCU Events</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="stylesheet" href="/css/design.css">
+  <style>
+    .ticket-box {
+      border: 2px dashed #ddd; border-radius: 12px;
+      padding: 28px; text-align: center; background: #fafafa; margin-top: 24px;
+    }
+    .ticket-code {
+      font-size: 20px; font-weight: bold; letter-spacing: 3px; font-family: monospace;
+      background: #fff; border: 1px solid #ddd; border-radius: 8px;
+      padding: 10px 20px; display: inline-block; margin: 12px 0;
+    }
+    .pay-method-btn {
+      border: 2px solid #ddd; border-radius: 8px; padding: 14px;
+      text-align: center; cursor: pointer; background: #fff;
+      font-family: inherit; font-size: 14px; transition: border-color .15s;
+      flex: 1;
+    }
+    .pay-method-btn:hover  { border-color: #999; }
+    .pay-method-btn.active { border-color: #222; background: #f4f4f4; font-weight: bold; }
+    .pay-method-btn .icon  { font-size: 22px; display: block; margin-bottom: 4px; }
+    .review-banner {
+      background: #fef9e7; border: 1px solid #f0c040;
+      border-radius: 10px; padding: 20px; margin-top: 20px;
+    }
+    .upload-area {
+      border: 2px dashed #ddd; border-radius: 8px; padding: 18px;
+      text-align: center; cursor: pointer; background: #fafafa;
+      transition: border-color .15s;
+    }
+    .upload-area:hover { border-color: #222; }
+    @media print {
+      header, .no-print { display: none !important; }
+      .ticket-box { border: 2px solid #000; }
+    }
+  </style>
+</head>
+<body>
+<div class="page-bg"></div>
+<div id="header-placeholder"></div>
+
+<div class="page-wrap"><div class="panel panel-md">
+  <div class="panel-body">
+  <a href="/pages/events.html" style="font-size:13px;color:rgba(255,255,255,.65);text-decoration:none;display:inline-block;margin-bottom:20px;">← Back to events</a>
+  <div id="event-content" style="margin-top:24px;"><p style="color:#888;">Loading event...</p></div>
+  </div>
+</div>
+</div>
+
+<script src="/js/header.js"></script>
+<script src="/js/app.js"></script>
+<script>
+const params  = new URLSearchParams(window.location.search);
+const eventId = params.get('id');
+let currentUser = null;
+let currentReg  = null;
+
+async function init() {
+  if (!eventId) { window.location.href = '/pages/events.html'; return; }
+  const [event, authData] = await Promise.all([
+    API.get('/api/events/' + eventId),
+    API.get('/api/auth/me')
+  ]);
+  if (!event.id) { document.getElementById('event-content').innerHTML = '<p>Event not found.</p>'; return; }
+  document.title = event.title + ' • QCU Events';
+  currentUser = authData.loggedIn ? authData.user : null;
+
+  if (currentUser) {
+    const allRegs = await API.get('/api/events/user/all');
+    currentReg = Array.isArray(allRegs) ? allRegs.find(r => r.event_id == eventId) : null;
+
+    // Check if user can manage this event
+    const canManage = currentUser.role === 'admin'
+      || event.submitted_by === currentUser.id
+      || (event.co_organizers && event.co_organizers.some(o => o.id === currentUser.id));
+
+    if (canManage) {
+      const banner = document.createElement('div');
+      banner.className = 'alert alert-info no-print';
+      banner.style.cssText = 'display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:16px;';
+      banner.innerHTML = `
+        <span>🎯 You are an organizer of this event.</span>
+        <div style="display:flex;gap:8px;">
+          <a href="/pages/manage-events.html" class="d-btn d-btn-ghost d-btn-sm">Edit / co-organizers</a>
+        </div>
+      `;
+      document.getElementById('event-content').parentElement.insertBefore(
+        banner,
+        document.getElementById('event-content')
+      );
+    }
+  }
+  renderPage(event);
+}
+
+function renderPage(event) {
+  const isPast = new Date(event.event_date) < new Date();
+  document.getElementById('event-content').innerHTML = `
+    <div style="display:flex;gap:10px;align-items:center;margin-bottom:12px;flex-wrap:wrap;">
+      ${categoryBadge(event.category)}
+      ${event.is_ticketed
+        ? `<span class="badge badge-ticketed">₱${Number(event.ticket_price).toFixed(2)}</span>`
+        : `<span class="badge badge-free">Free</span>`}
+      ${isPast ? '<span class="badge badge-pending">Past event</span>' : ''}
+    </div>
+    <h1 style="font-size:28px;margin-bottom:8px;">${event.title}</h1>
+    <p style="color:#666;font-size:15px;margin-bottom:24px;">${event.description || ''}</p>
+    <div class="d-card" style="margin-bottom:24px;">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;font-size:14px;">
+        <div><strong>Date</strong><br>${formatDate(event.event_date)}</div>
+        <div><strong>Time</strong><br>${event.start_time}${event.end_time ? ' – ' + event.end_time : ''}</div>
+        <div><strong>Venue</strong><br>${event.venue}</div>
+        <div><strong>Organizer</strong><br>${event.organizer || 'QCU'}</div>
+        ${event.is_ticketed ? `<div><strong>Price</strong><br>₱${Number(event.ticket_price).toFixed(2)}</div>` : ''}
+        <div><strong>Capacity</strong><br>${event.capacity} seats</div>
+      </div>
+    </div>
+    <div id="action-area"></div>
+    <div id="ticket-area"></div>
+  `;
+  renderActionArea(event);
+}
+
+function renderActionArea(event) {
+  const area   = document.getElementById('action-area');
+  const isPast = new Date(event.event_date) < new Date();
+
+  if (!currentUser) {
+    area.innerHTML = `<div class="d-alert d-alert-info">
+      <a href="/pages/login.html?next=/pages/event-detail.html?id=${eventId}">Sign in</a> to register for this event.
+    </div>`; return;
+  }
+  if (!currentUser.is_verified) {
+    area.innerHTML = `<div class="d-alert d-alert-info">Your account is pending verification. You can browse but cannot register yet.</div>`;
+    return;
+  }
+
+  if (currentReg) {
+    renderRegisteredView(event, isPast);
+  } else {
+    renderRegisterButton(event, isPast);
+  }
+}
+
+function renderRegisterButton(event, isPast) {
+  const area = document.getElementById('action-area');
+  if (isPast) { area.innerHTML = `<div class="d-alert d-alert-info">This event has already passed.</div>`; return; }
+  area.innerHTML = `
+    <button class="d-btn d-btn-primary" id="reg-btn" style="width:100%;font-size:16px;padding:14px;">
+      Register for this event
+    </button>
+    <div id="reg-alert" class="hidden" style="margin-top:12px;"></div>
+  `;
+  document.getElementById('reg-btn').addEventListener('click', async () => {
+    const btn = document.getElementById('reg-btn');
+    btn.disabled = true; btn.textContent = 'Registering...';
+    const res = await API.post('/api/events/' + eventId + '/register', {});
+    if (res.ok) {
+      currentReg = { ticket_code: res.ticketCode, payment_status: res.isTicketed ? 'unpaid' : 'free', event_id: eventId };
+      toast('Registered successfully!');
+      renderRegisteredView(event, false);
+    } else {
+      const al = document.getElementById('reg-alert');
+      al.className = 'alert alert-error'; al.textContent = res.message;
+      btn.disabled = false; btn.textContent = 'Register for this event';
+    }
+  });
+}
+
+function renderRegisteredView(event, isPast) {
+  const area   = document.getElementById('action-area');
+  const status = currentReg.payment_status;
+
+  // Build unregister button HTML (only if unpaid/free and not past)
+  const canUnreg = !isPast && status !== 'paid';
+  const unregBtn = canUnreg
+    ? `<button class="btn btn-sm btn-danger no-print" id="unreg-btn">Unregister</button>` : '';
+
+  area.innerHTML = `
+    <div class="d-alert d-alert-success" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+      <span>✓ You are registered for this event.</span>
+      ${unregBtn}
+    </div>
+    <div id="payment-area"></div>
+  `;
+
+  if (canUnreg) {
+    document.getElementById('unreg-btn').addEventListener('click', async () => {
+      if (!confirm('Unregister from this event? No refunds are issued.')) return;
+      const btn = document.getElementById('unreg-btn');
+      btn.disabled = true; btn.textContent = 'Unregistering...';
+      const res = await API.del('/api/events/' + eventId + '/register');
+      if (res.ok) {
+        currentReg = null;
+        toast('Unregistered.');
+        document.getElementById('ticket-area').innerHTML = '';
+        renderRegisterButton(event, isPast);
+      } else {
+        toast(res.message, 'error');
+        btn.disabled = false; btn.textContent = 'Unregister';
+      }
+    });
+  }
+
+  renderPaymentArea(event, status, isPast);
+}
+
+function renderPaymentArea(event, status, isPast) {
+  const area = document.getElementById('payment-area');
+
+  if (!event.is_ticketed || status === 'free' || status === 'paid') {
+    if (status === 'paid' || status === 'free') loadAndShowTicket();
+    return;
+  }
+
+  if (status === 'pending_review') {
+    area.innerHTML = `
+      <div class="review-banner">
+        <p style="font-weight:bold;font-size:15px;margin-bottom:6px;">⏳ Payment under review</p>
+        <p style="font-size:14px;color:#666;">
+          Your GCash payment has been submitted and is being verified by an admin.
+          You'll receive a notification once it's confirmed.
+        </p>
+        <p style="font-size:13px;color:#888;margin-top:8px;">
+          If you haven't paid yet or sent the wrong amount,
+          <a href="#" id="cancel-review-link">cancel this submission</a> and try again.
+        </p>
+      </div>
+    `;
+    document.getElementById('cancel-review-link').addEventListener('click', async (e) => {
+      e.preventDefault();
+      if (!confirm('Cancel your payment submission? You will need to submit again.')) return;
+      // Unregister and re-register to reset status
+      const res = await API.del('/api/events/' + eventId + '/register');
+      if (res.ok) {
+        const re2 = await API.post('/api/events/' + eventId + '/register', {});
+        if (re2.ok) {
+          currentReg.payment_status = 'unpaid';
+          toast('Payment submission cancelled.');
+          renderPaymentArea(event, 'unpaid', isPast);
+        }
+      } else { toast(res.message, 'error'); }
+    });
+    return;
+  }
+
+  // status === 'unpaid' — show payment form
+  const amount = Number(event.ticket_price).toFixed(2);
+  area.innerHTML = `
+    <div class="d-card" style="margin-top:20px;">
+      <h3 style="margin-bottom:4px;">Complete your payment</h3>
+      <p style="font-size:13px;color:#666;margin-bottom:20px;">
+        Your spot is reserved. Pay <strong>₱${amount}</strong> to confirm your ticket.
+      </p>
+
+      <div style="display:flex;gap:10px;margin-bottom:20px;">
+        <button class="pay-method-btn active" data-method="gcash">
+          <span class="icon">📱</span>GCash
+        </button>
+        <button class="pay-method-btn" data-method="inperson">
+          <span class="icon">🏫</span>Pay in Person
+        </button>
+      </div>
+
+      <!-- GCASH PANEL -->
+      <div id="gcash-panel">
+        <div style="text-align:center;padding:12px 0 16px;border:1px solid #eee;border-radius:8px;margin-bottom:16px;background:#fafafa;">
+          <p id="gcash-send-to" style="font-size:13px;color:#555;margin-bottom:10px;padding:0 12px;"></p>
+          <img id="gcash-qr-img" src="" alt="GCash QR"
+            style="width:170px;height:170px;border-radius:6px;background:#eee;display:block;margin:0 auto;">
+          <div style="margin-top:12px;">
+            <a id="gcash-deeplink" href="#" target="_blank"
+               style="display:inline-block;background:#007DFE;color:#fff;padding:8px 18px;
+                      border-radius:6px;font-size:13px;font-weight:bold;text-decoration:none;">
+              📱 Open GCash App
+            </a>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>GCash reference number <span style="color:#c0392b;">*</span></label>
+          <input type="text" id="gcash-ref" placeholder="13-digit reference number" maxlength="20"
+                 style="font-family:monospace;letter-spacing:1px;">
+          <p style="font-size:12px;color:#888;margin-top:4px;">
+            Find this in your GCash transaction history after sending payment.
+          </p>
+        </div>
+
+        <div class="form-group">
+          <label>Screenshot of transaction <span style="color:#888;font-weight:normal;">(recommended)</span></label>
+          <div class="upload-area" id="screenshot-area" onclick="document.getElementById('screenshot-file').click()">
+            <div style="font-size:20px;margin-bottom:4px;">📎</div>
+            <p style="font-size:13px;margin:0;"><strong>Attach screenshot</strong> (optional but speeds up review)</p>
+            <p style="font-size:12px;color:#aaa;margin:4px 0 0;">JPG or PNG up to 5MB</p>
+          </div>
+          <input type="file" id="screenshot-file" accept="image/*" style="display:none;">
+          <img id="screenshot-preview" src="" alt="Preview"
+               style="display:none;width:100%;max-height:180px;object-fit:contain;margin-top:10px;border-radius:6px;border:1px solid #eee;">
+        </div>
+
+        <div id="gcash-alert" class="hidden" style="margin-bottom:12px;"></div>
+        <button class="d-btn d-btn-primary" id="gcash-submit-btn" style="width:100%;">
+          Submit for verification
+        </button>
+        <p style="font-size:12px;color:#888;text-align:center;margin-top:8px;">
+          An admin will verify your payment — usually within a few hours. You'll be notified once confirmed.
+        </p>
+      </div>
+
+      <!-- IN-PERSON PANEL -->
+      <div id="inperson-panel" class="hidden">
+        <div style="background:#fafafa;border:1px solid #eee;border-radius:8px;padding:20px;text-align:center;">
+          <p style="font-size:14px;color:#555;margin-bottom:12px;">
+            Bring this ticket code to the <strong>QCU Events Office</strong> and pay ₱${amount} in cash.
+          </p>
+          <div style="font-size:18px;font-weight:bold;letter-spacing:3px;font-family:monospace;
+                      background:#fff;border:1px solid #ddd;border-radius:6px;padding:10px 16px;
+                      display:inline-block;margin:8px 0;">
+            ${currentReg.ticket_code}
+          </div>
+          <p style="font-size:13px;color:#888;margin-top:10px;">Office hours: Mon–Fri, 8:00 AM – 5:00 PM</p>
+          <p style="font-size:13px;color:#888;">Your ticket activates instantly when the cashier confirms.</p>
+        </div>
+      </div>
+    </div>
+  `;
+
+  // Method toggle
+  document.querySelectorAll('.pay-method-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.pay-method-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      if (btn.dataset.method === 'inperson') {
+        document.getElementById('gcash-panel').classList.add('hidden');
+        document.getElementById('inperson-panel').classList.remove('hidden');
+      } else {
+        document.getElementById('inperson-panel').classList.add('hidden');
+        document.getElementById('gcash-panel').classList.remove('hidden');
+      }
+    });
+  });
+
+  // Screenshot preview
+  document.getElementById('screenshot-file').addEventListener('change', () => {
+    const file = document.getElementById('screenshot-file').files[0];
+    if (!file) return;
+    document.getElementById('screenshot-area').innerHTML =
+      `<div style="font-size:20px;margin-bottom:4px;">✓</div><strong>${file.name}</strong><p style="font-size:12px;color:#888;margin:4px 0 0;">${(file.size/1024).toFixed(0)} KB</p>`;
+    const reader = new FileReader();
+    reader.onload = e => {
+      const img = document.getElementById('screenshot-preview');
+      img.src = e.target.result; img.style.display = 'block';
+    };
+    reader.readAsDataURL(file);
+  });
+
+  // Load GCash QR
+  (async () => {
+    try {
+      const r = await fetch('/api/events/' + eventId + '/gcash-qr?amount=' + amount + '&code=' + currentReg.ticket_code);
+      const d = await r.json();
+      if (d.ok) {
+        document.getElementById('gcash-qr-img').src    = d.qrImage;
+        document.getElementById('gcash-deeplink').href =
+          `gcash://send?to=${d.gcashNumber}&amount=${amount}&note=QCU-${currentReg.ticket_code}`;
+        document.getElementById('gcash-send-to').innerHTML =
+          `Send <strong>₱${amount}</strong> to <strong>${d.gcashNumber}</strong> (${d.gcashName})`;
+      }
+    } catch (e) {
+      document.getElementById('gcash-send-to').textContent = 'Send payment to the number shown on your GCash QR.';
+    }
+  })();
+
+  // Submit GCash payment
+  document.getElementById('gcash-submit-btn').addEventListener('click', async () => {
+    const ref  = document.getElementById('gcash-ref').value.trim();
+    const al   = document.getElementById('gcash-alert');
+    al.className = 'hidden';
+
+    if (!ref) {
+      al.className = 'alert alert-error';
+      al.textContent = 'Please enter your GCash reference number.';
+      return;
+    }
+    if (ref.length < 6) {
+      al.className = 'alert alert-error';
+      al.textContent = 'Reference number must be at least 6 characters.';
+      return;
+    }
+
+    const btn = document.getElementById('gcash-submit-btn');
+    btn.disabled = true; btn.textContent = 'Submitting...';
+
+    const form = new FormData();
+    form.append('reference_no', ref);
+    const fileInput = document.getElementById('screenshot-file');
+    if (fileInput.files[0]) form.append('screenshot', fileInput.files[0]);
+
+    const r   = await fetch('/api/events/' + eventId + '/pay', { method: 'POST', body: form });
+    const res = await r.json();
+
+    if (res.ok) {
+      currentReg.payment_status = 'pending_review';
+      toast('Payment submitted for review.');
+      renderPaymentArea(event, 'pending_review', isPast);
+    } else {
+      al.className = 'alert alert-error'; al.textContent = res.message;
+      btn.disabled = false; btn.textContent = 'Submit for verification';
+    }
+  });
+}
+
+async function loadAndShowTicket() {
+  const res = await API.get('/api/events/' + eventId + '/ticket');
+  if (!res.ok) return;
+  const t = res.ticket;
+  document.getElementById('ticket-area').innerHTML = `
+    <div class="ticket-box no-print" style="margin-top:24px;">
+      <p style="font-size:11px;color:#aaa;letter-spacing:.1em;text-transform:uppercase;margin-bottom:8px;">Your ticket</p>
+      <h3 style="margin-bottom:4px;">${t.title}</h3>
+      <p style="font-size:13px;color:#666;">${formatDate(t.event_date)} • ${t.start_time} • ${t.venue}</p>
+      <div class="ticket-code">${t.ticket_code}</div>
+      <img src="${t.qrImage}" alt="QR code"
+           style="width:160px;height:160px;margin:8px auto;display:block;border-radius:8px;">
+      <p style="font-size:12px;color:#888;margin-bottom:8px;">Show this QR code at the entrance</p>
+      <p style="font-size:13px;">${t.full_name} • ${t.student_id}</p>
+      <div style="margin-top:10px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
+        <span class="badge badge-paid">paid</span>
+        ${t.attended ? '<span class="badge badge-approved">Attended</span>' : ''}
+      </div>
+      <br>
+      <button class="d-btn d-btn-ghost d-btn-sm" onclick="window.print()">🖨 Print ticket</button>
+    </div>
+  `;
+}
+
+init();
+</script>
+</body>
+</html>

@@ -1,0 +1,1030 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Admin Dashboard • QCU Events</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="stylesheet" href="/css/main.css">
+  <link rel="stylesheet" href="/css/design.css">
+  <style>
+    /* ── Page background: pure white ── */
+    body { background: #ffffff; }
+
+    .admin-layout { display: flex; min-height: calc(100vh - 64px); background: #fff; }
+
+    /* ── Sidebar ── */
+    .sidebar {
+      width: 224px; min-width: 224px;
+      border-right: 1px solid #f0f0f0;
+      background: #fff;
+      padding: 28px 16px;
+      position: sticky; top: 64px;
+      height: calc(100vh - 64px); overflow-y: auto;
+    }
+    .sidebar p {
+      font-size: 10px; font-weight: 700; color: #9ca3af;
+      text-transform: uppercase; letter-spacing: .09em;
+      margin: 24px 0 6px; padding: 0 4px;
+    }
+    .sidebar p:first-child { margin-top: 0; }
+    .nav-item {
+      display: flex; align-items: center; gap: 10px;
+      padding: 9px 12px; border-radius: 8px; font-size: 13px;
+      cursor: pointer; color: #4b5563; border: none; background: none;
+      width: 100%; text-align: left; font-family: inherit;
+      font-weight: 500; transition: background .12s, color .12s;
+    }
+    .nav-item:hover { background: #f3f4f6; color: #111; }
+    .nav-item.active { background: #111; color: #fff; font-weight: 600; }
+    .nav-item .badge-count {
+      margin-left: auto; background: #dc2626; color: #fff;
+      border-radius: 99px; font-size: 10px; font-weight: 700; padding: 1px 7px;
+    }
+
+    /* ── Main content ── */
+    .admin-main { flex: 1; padding: 40px 48px; overflow-y: auto; background: #fff; }
+    .section { display: none; }
+    .section.active { display: block; }
+
+    .stat-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 16px; margin-bottom: 32px; }
+    .action-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 20px; }
+
+    .scanner-box {
+      border: 1.5px dashed #d1d5db; border-radius: 12px;
+      padding: 32px; text-align: center; background: #f9fafb;
+    }
+    .scanner-input {
+      font-size: 18px; letter-spacing: 3px; font-family: monospace;
+      text-transform: uppercase; text-align: center;
+      width: 100%; max-width: 320px; padding: 12px;
+      border: 1.5px solid #111; border-radius: 8px; margin: 16px 0;
+    }
+    .check-result {
+      padding: 14px 16px; border-radius: 8px; margin-top: 16px; font-size: 14px;
+    }
+    .check-result.ok   { background: #f0fdf4; color: #15803d; border: 1px solid #bbf7d0; }
+    .check-result.fail { background: #fff1f2; color: #be123c; border: 1px solid #fecdd3; }
+  </style>
+</head>
+<body>
+<div id="header-placeholder"></div>
+
+<div class="admin-layout">
+  <aside class="sidebar">
+    <p>Overview</p>
+    <button class="nav-item active" data-section="overview">
+      <span>📊</span> Dashboard
+    </button>
+
+    <p>Users</p>
+    <button class="nav-item" data-section="users">
+      <span>👥</span> Verify users
+      <span class="badge-count hidden" id="pending-users-count"></span>
+    </button>
+    <button class="nav-item" data-section="organizer-apps">
+      <span>🎯</span> Organizer apps
+      <span class="badge-count hidden" id="pending-org-count"></span>
+    </button>
+
+    <p>Events</p>
+    <button class="nav-item" data-section="pending-events">
+      <span>📋</span> Pending events
+      <span class="badge-count hidden" id="pending-events-count"></span>
+    </button>
+    <button class="nav-item" data-section="all-events">
+      <span>📅</span> All events
+    </button>
+
+    <p>Attendance</p>
+    <button class="nav-item" data-section="attendance">
+      <span>✅</span> Check-in scanner
+    </button>
+    <button class="nav-item" data-section="attendance-reports">
+      <span>📈</span> Attendance reports
+    </button>
+
+    <p>Messages</p>
+    <button class="nav-item" data-section="messages">
+      <span>✉️</span> Messages & reports
+      <span class="badge-count hidden" id="open-msg-count"></span>
+    </button>
+
+    <p>Finance</p>
+    <button class="nav-item" data-section="payment-reviews">
+      <span>🔍</span> Payment reviews
+      <span class="badge-count hidden" id="pending-pay-count"></span>
+    </button>
+    <button class="nav-item" data-section="cashier">
+      <span>🏫</span> Cashier — in-person pay
+    </button>
+    <button class="nav-item" data-section="finance">
+      <span>💰</span> Financial records
+    </button>
+  </aside>
+
+  <main class="admin-main">
+
+    <!-- OVERVIEW -->
+    <div class="section active" id="section-overview">
+      <h2 style="margin-bottom:24px;">Dashboard</h2>
+      <div class="stat-row" id="overview-stats">
+        <div class="stat-card"><div class="number" id="stat-users">–</div><div class="label">Total users</div></div>
+        <div class="stat-card"><div class="number" id="stat-events">–</div><div class="label">Approved events</div></div>
+        <div class="stat-card"><div class="number" id="stat-regs">–</div><div class="label">Total registrations</div></div>
+        <div class="stat-card"><div class="number" id="stat-revenue">–</div><div class="label">Total revenue</div></div>
+      </div>
+      <div class="grid-2">
+        <div class="card">
+          <h3 style="margin-bottom:16px;">Pending approvals</h3>
+          <div id="overview-pending"></div>
+        </div>
+        <div class="card">
+          <h3 style="margin-bottom:16px;">Recent registrations</h3>
+          <div id="overview-recent"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- USERS -->
+    <div class="section" id="section-users">
+      <div class="action-row">
+        <h2>Verify users</h2>
+        <div style="margin-left:auto;display:flex;gap:8px;">
+          <select id="user-filter" class="btn btn-sm" style="font-weight:normal;cursor:pointer;">
+            <option value="">All users</option>
+            <option value="unverified">Unverified</option>
+            <option value="verified">Verified</option>
+          </select>
+          <input type="text" id="user-search" placeholder="Search name or ID…"
+                 style="padding:6px 12px;border:1px solid #ddd;border-radius:6px;font-size:13px;width:200px;">
+        </div>
+      </div>
+      <div class="table-wrap card">
+        <table id="users-table">
+          <thead><tr>
+            <th>Student ID</th><th>Name</th><th>Email</th>
+            <th>Title</th><th>Role</th><th>Status</th><th>Joined</th><th>Action</th>
+          </tr></thead>
+          <tbody id="users-body"><tr><td colspan="7" style="color:#888;">Loading...</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ORGANIZER APPLICATIONS -->
+    <div class="section" id="section-organizer-apps">
+      <h2 style="margin-bottom:8px;">Organizer applications</h2>
+      <p style="color:#666;font-size:14px;margin-bottom:24px;">Review requests from users who want to post and manage events.</p>
+      <div id="org-apps-list"><p style="color:#888;">Loading...</p></div>
+    </div>
+
+    <!-- MESSAGES & REPORTS -->
+    <div class="section" id="section-messages">
+      <h2 style="margin-bottom:8px;">Messages & reports</h2>
+      <p style="color:#666;font-size:14px;margin-bottom:24px;">Messages sent by students and staff through the Contact Admin page.</p>
+      <div id="messages-list"><p style="color:#888;">Loading...</p></div>
+      <div id="message-thread" style="margin-top:28px;"></div>
+    </div>
+
+    <!-- PENDING EVENTS -->
+    <div class="section" id="section-pending-events">
+      <h2 style="margin-bottom:24px;">Pending event requests</h2>
+      <div id="pending-events-list"><p style="color:#888;">Loading...</p></div>
+    </div>
+
+    <!-- ALL EVENTS -->
+    <div class="section" id="section-all-events">
+      <div class="action-row" style="flex-wrap:wrap;gap:12px;">
+        <h2>All Events</h2>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-left:auto;">
+          <input type="date" id="filter-date-from" title="From date"
+                 style="padding:6px 10px;border:1px solid #ddd;border-radius:6px;font-size:13px;font-family:inherit;">
+          <span style="font-size:13px;color:#888;">to</span>
+          <input type="date" id="filter-date-to" title="To date"
+                 style="padding:6px 10px;border:1px solid #ddd;border-radius:6px;font-size:13px;font-family:inherit;">
+          <select id="filter-status" style="padding:6px 10px;border:1px solid #ddd;border-radius:6px;font-size:13px;font-family:inherit;">
+            <option value="">All statuses</option>
+            <option value="approved">Approved</option>
+            <option value="pending">Pending</option>
+            <option value="rejected">Rejected</option>
+          </select>
+          <button class="btn btn-sm" id="filter-clear-btn">Clear</button>
+        </div>
+      </div>
+      <p id="filter-count" style="font-size:13px;color:#888;margin-bottom:12px;"></p>
+      <div class="table-wrap card">
+        <table>
+          <thead><tr>
+            <th>Title</th><th>Category</th><th>Date</th><th>Status</th><th>Revenue</th><th>Action</th>
+          </tr></thead>
+          <tbody id="all-events-body"><tr><td colspan="6" style="color:#888;">Loading...</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- CHECK-IN SCANNER -->
+    <div class="section" id="section-attendance">
+      <h2 style="margin-bottom:24px;">Check-in scanner</h2>
+      <div class="card" style="max-width:540px;">
+        <div class="form-group">
+          <label>Select event</label>
+          <select id="scanner-event"></select>
+        </div>
+        <div class="scanner-box">
+          <p style="color:#666;font-size:14px;">Enter or scan the ticket code</p>
+          <input class="scanner-input" id="ticket-input" placeholder="XXXXXXXXXXXXXXXX" maxlength="16" autofocus>
+          <br>
+          <button class="btn btn-fill" id="checkin-btn">Check in</button>
+          <div id="check-result"></div>
+        </div>
+        <div style="margin-top:24px;font-size:13px;color:#888;" id="scanner-stats"></div>
+      </div>
+    </div>
+
+    <!-- ATTENDANCE REPORTS -->
+    <div class="section" id="section-attendance-reports">
+      <h2 style="margin-bottom:24px;">Attendance reports</h2>
+      <div class="form-group" style="max-width:320px;">
+        <label>Select event</label>
+        <select id="report-event-select"></select>
+      </div>
+      <div id="attendance-report-content"><p style="color:#888;">Select an event above.</p></div>
+    </div>
+
+    <!-- PAYMENT REVIEWS -->
+    <div class="section" id="section-payment-reviews">
+      <h2 style="margin-bottom:8px;">Payment reviews</h2>
+      <p style="color:#666;font-size:14px;margin-bottom:24px;">
+        Verify each GCash reference number in your GCash app before approving.
+      </p>
+      <div id="payment-reviews-list"><p style="color:#888;">Loading...</p></div>
+    </div>
+
+    <!-- CASHIER IN-PERSON PAYMENT -->
+    <div class="section" id="section-cashier">
+      <h2 style="margin-bottom:8px;">Cashier — In-Person Payment</h2>
+      <p style="color:#666;font-size:14px;margin-bottom:28px;">
+        Student pays cash and shows their ticket code. Enter it below and confirm — payment is marked immediately.
+      </p>
+      <div class="card" style="max-width:480px;">
+        <div class="form-group">
+          <label>Student's ticket code</label>
+          <input type="text" id="cashier-code" placeholder="XXXXXXXXXXXXXXXX" maxlength="16"
+                 style="text-transform:uppercase;font-family:monospace;letter-spacing:2px;font-size:18px;text-align:center;">
+        </div>
+        <div id="cashier-result" style="margin-bottom:12px;"></div>
+        <button class="btn btn-fill" id="cashier-confirm-btn" style="width:100%;padding:12px;">
+          ✓ Confirm Cash Payment
+        </button>
+      </div>
+    </div>
+
+    <!-- FINANCE -->
+    <div class="section" id="section-finance">
+      <h2 style="margin-bottom:24px;">Financial records</h2>
+      <div id="finance-summary"><p style="color:#888;">Loading...</p></div>
+    </div>
+
+  </main>
+</div>
+
+<script src="/js/header.js"></script>
+<script src="/js/app.js"></script>
+<script>
+async function init() {
+  const user = await requireLogin('/pages/admin.html');
+  if (!user) return;
+  if (user.role !== 'admin') {
+    document.querySelector('.admin-main').innerHTML =
+      '<div class="alert alert-error">Access denied. Admins only.</div>';
+    return;
+  }
+  setupNav();
+  loadOverview();
+  loadUsers();
+  loadOrganizerApps();
+  loadPendingEvents();
+  loadAllEvents();
+  loadEventSelects();
+  loadFinance();
+  loadPaymentReviews();
+  loadMessages();
+}
+
+function setupNav() {
+  document.querySelectorAll('.nav-item[data-section]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById('section-' + btn.dataset.section).classList.add('active');
+    });
+  });
+}
+
+async function loadOverview() {
+  const [users, events, finance, pendingPayments] = await Promise.all([
+    API.get('/api/admin/users'),
+    API.get('/api/events?status=approved'),
+    API.get('/api/admin/finance'),
+    API.get('/api/admin/payments/pending')
+  ]);
+
+  const pending    = users.filter(u => !u.is_verified).length;
+  const pendingPay = Array.isArray(pendingPayments) ? pendingPayments.length : 0;
+  document.getElementById('stat-users').textContent  = users.length;
+  document.getElementById('stat-events').textContent = Array.isArray(events) ? events.length : '–';
+
+  let totalRevenue = 0, totalRegs = 0;
+  finance.forEach(f => { totalRevenue += f.total_collected || 0; totalRegs += f.paid_count || 0; });
+  document.getElementById('stat-revenue').textContent = formatCurrency(totalRevenue);
+  document.getElementById('stat-regs').textContent    = totalRegs;
+
+  if (pending > 0) {
+    document.getElementById('pending-users-count').textContent = pending;
+    document.getElementById('pending-users-count').classList.remove('hidden');
+  }
+
+  const pendingEvents = await API.get('/api/admin/events/pending');
+  document.getElementById('pending-events-count').textContent = pendingEvents.length;
+  if (pendingEvents.length > 0) document.getElementById('pending-events-count').classList.remove('hidden');
+
+  document.getElementById('overview-pending').innerHTML = (pending || pendingEvents.length)
+    ? `${pending ? `<p style="font-size:14px;margin-bottom:8px;"><strong>${pending}</strong> user(s) awaiting verification. <button class="btn btn-sm" onclick="switchTab('users')">Review →</button></p>` : ''}
+       ${pendingEvents.length ? `<p style="font-size:14px;margin-bottom:8px;"><strong>${pendingEvents.length}</strong> event(s) pending approval. <button class="btn btn-sm" onclick="switchTab('pending-events')">Review →</button></p>` : ''}
+       ${pendingPay > 0 ? `<p style="font-size:14px;"><strong>${pendingPay}</strong> GCash payment(s) to verify. <button class="btn btn-sm" onclick="switchTab('payment-reviews')">Review →</button></p>` : ''}`
+    : `<p style="font-size:14px;color:#888;">Nothing pending. All caught up.</p>`;
+
+  document.getElementById('overview-recent').innerHTML = finance.slice(0, 4).map(f => `
+    <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #f0f0f0;font-size:13px;">
+      <span>${f.title}</span>
+      <span style="color:#1e8449;font-weight:bold;">${formatCurrency(f.total_collected)}</span>
+    </div>
+  `).join('') || '<p style="font-size:14px;color:#888;">No ticketed events yet.</p>';
+}
+
+function switchTab(name) {
+  document.querySelector(`[data-section="${name}"]`).click();
+}
+
+async function loadUsers() {
+  const users = await API.get('/api/admin/users');
+  renderUsers(users);
+
+  document.getElementById('user-search').addEventListener('input', () => filterUsers(users));
+  document.getElementById('user-filter').addEventListener('change', () => filterUsers(users));
+}
+
+function filterUsers(users) {
+  const q      = document.getElementById('user-search').value.toLowerCase();
+  const filter = document.getElementById('user-filter').value;
+  const filtered = users.filter(u => {
+    const matchSearch = !q || u.full_name.toLowerCase().includes(q) || u.student_id.toLowerCase().includes(q);
+    const matchFilter = !filter
+      || (filter === 'verified'   && u.is_verified)
+      || (filter === 'unverified' && !u.is_verified);
+    return matchSearch && matchFilter;
+  });
+  renderUsers(filtered);
+}
+
+function renderUsers(users) {
+  document.getElementById('users-body').innerHTML = users.length
+    ? users.map(u => `
+        <tr>
+          <td style="font-family:monospace;font-size:12px;">${u.student_id}</td>
+          <td>${u.full_name}</td>
+          <td style="font-size:13px;">${u.email}</td>
+          <td>
+            <select onchange="changeTitle(${u.id}, this.value)"
+                    style="border:1px solid #ddd;border-radius:4px;padding:3px 6px;font-size:12px;">
+              <option value="student"   ${u.title==='student'   ?'selected':''}>Student</option>
+              <option value="professor" ${u.title==='professor' ?'selected':''}>Professor</option>
+              <option value="staff"     ${u.title==='staff'     ?'selected':''}>Staff</option>
+            </select>
+          </td>
+          <td>
+            <select onchange="changeRole(${u.id}, this.value)"
+                    style="border:1px solid #ddd;border-radius:4px;padding:3px 6px;font-size:12px;">
+              <option value="student"   ${u.role==='student'   ?'selected':''}>Student</option>
+              <option value="organizer" ${u.role==='organizer' ?'selected':''}>Organizer</option>
+              <option value="admin"     ${u.role==='admin'     ?'selected':''}>Admin</option>
+            </select>
+          </td>
+          <td><span class="badge ${u.is_verified ? 'badge-approved' : 'badge-pending'}">
+            ${u.is_verified ? 'Verified' : 'Pending'}
+          </span></td>
+          <td style="font-size:12px;color:#888;">${u.created_at.slice(0,10)}</td>
+          <td style="display:flex;gap:6px;flex-wrap:wrap;">
+            ${u.id_image
+              ? `<button class="btn btn-sm" onclick="viewID(${u.id})">View ID</button>`
+              : '<span style="font-size:12px;color:#aaa;">No ID</span>'}
+            ${!u.is_verified
+              ? `<button class="btn btn-sm btn-green" onclick="verifyUser(${u.id},'approve',this)">Approve</button>
+                 <div style="display:flex;gap:4px;margin-top:4px;">
+                   <input type="text" id="rn-${u.id}" placeholder="Reject reason"
+                     style="flex:1;padding:3px 8px;border:1px solid #ddd;border-radius:5px;font-size:11px;font-family:inherit;min-width:0;">
+                   <button class="btn btn-sm btn-danger" onclick="verifyUser(${u.id},'reject',this)">Reject</button>
+                 </div>`
+              : `<button class="btn btn-sm btn-danger" onclick="verifyUser(${u.id},'reject',this)">Revoke</button>`}
+          </td>
+        </tr>`).join('')
+    : '<tr><td colspan="8" style="color:#888;">No users found.</td></tr>';
+}
+
+async function verifyUser(id, action, btn) {
+  btn.disabled = true;
+  const noteEl = document.getElementById('rn-' + id);
+  const reject_note = noteEl ? noteEl.value.trim() : '';
+  const res = await API.patch('/api/admin/users/' + id + '/verify', { action, reject_note });
+  if (res.ok) {
+    toast(action === 'approve' ? 'User approved' : 'User rejected');
+    loadUsers(); loadOverview();
+  } else { toast(res.message, 'error'); btn.disabled = false; }
+}
+
+async function changeRole(id, role) {
+  const res = await API.patch('/api/admin/users/' + id + '/role', { role });
+  if (res.ok) toast('Role updated to ' + role);
+  else toast(res.message, 'error');
+}
+
+async function loadPendingEvents() {
+  const events = await API.get('/api/admin/events/pending');
+  const el = document.getElementById('pending-events-list');
+  if (!events.length) {
+    el.innerHTML = '<p style="color:#888;">No pending events.</p>';
+    return;
+  }
+  el.innerHTML = events.map(ev => `
+    <div class="card" style="margin-bottom:16px;">
+      <div style="display:flex;justify-content:space-between;align-items:start;flex-wrap:wrap;gap:12px;">
+        <div>
+          <div style="display:flex;gap:8px;margin-bottom:8px;">
+            ${categoryBadge(ev.category)}
+            ${ev.is_ticketed ? `<span class="badge badge-ticketed">₱${Number(ev.ticket_price).toFixed(2)}</span>` : '<span class="badge badge-free">Free</span>'}
+          </div>
+          <h3 style="margin-bottom:4px;">${ev.title}</h3>
+          <p style="font-size:13px;color:#666;">${ev.description || ''}</p>
+          <p style="font-size:13px;color:#888;margin-top:8px;">
+            ${formatDate(ev.event_date)} • ${ev.start_time} • ${ev.venue}
+            <br>Submitted by ${ev.organizer || 'Unknown'}
+          </p>
+        </div>
+        <div style="display:flex;gap:8px;">
+          <button class="btn btn-sm btn-green" onclick="approveEvent(${ev.id},'approve',this)">Approve</button>
+          <button class="btn btn-sm btn-danger" onclick="approveEvent(${ev.id},'reject',this)">Reject</button>
+        </div>
+      </div>
+    </div>
+  `).join('');
+}
+
+async function approveEvent(id, action, btn) {
+  btn.disabled = true;
+  const res = await API.patch('/api/admin/events/' + id + '/status', { action });
+  if (res.ok) {
+    toast('Event ' + res.status);
+    loadPendingEvents();
+    loadAllEvents();
+    loadOverview();
+    loadEventSelects();
+  } else { toast(res.message, 'error'); btn.disabled = false; }
+}
+
+let _allEventsCache = [];
+
+async function loadAllEvents() {
+  const [events, finance] = await Promise.all([
+    API.get('/api/events'),
+    API.get('/api/admin/finance')
+  ]);
+  _allEventsCache = Array.isArray(events) ? events : [];
+
+  // Build revenue map: eventId → total_collected
+  const revenueMap = {};
+  if (Array.isArray(finance)) finance.forEach(f => { revenueMap[f.id] = f.total_collected || 0; });
+  _allEventsCache._revenueMap = revenueMap;
+
+  renderAllEvents();
+}
+
+function renderAllEvents() {
+  const from    = document.getElementById('filter-date-from').value;
+  const to      = document.getElementById('filter-date-to').value;
+  const status  = document.getElementById('filter-status').value;
+  const revenueMap = _allEventsCache._revenueMap || {};
+
+  let filtered = _allEventsCache.filter(ev => {
+    if (from   && ev.event_date < from)    return false;
+    if (to     && ev.event_date > to)      return false;
+    if (status && ev.status !== status)    return false;
+    return true;
+  });
+
+  const countEl = document.getElementById('filter-count');
+  countEl.textContent = filtered.length === _allEventsCache.length
+    ? `${filtered.length} events total`
+    : `${filtered.length} of ${_allEventsCache.length} events`;
+
+  document.getElementById('all-events-body').innerHTML = filtered.length
+    ? filtered.map(ev => {
+        const rev = revenueMap[ev.id];
+        return `<tr>
+          <td><strong>${ev.title}</strong></td>
+          <td>${categoryBadge(ev.category)}</td>
+          <td>${formatDate(ev.event_date)}</td>
+          <td><span class="badge badge-${ev.status}">${ev.status}</span></td>
+          <td>${ev.is_ticketed
+            ? (rev > 0
+                ? `<span style="color:#1e8449;font-weight:bold;">${formatCurrency(rev)}</span>`
+                : `<span style="color:#aaa;">₱0.00</span>`)
+            : '<span style="color:#aaa;">Free</span>'}</td>
+          <td><a href="/pages/event-detail.html?id=${ev.id}" class="btn btn-sm">View</a></td>
+        </tr>`;
+      }).join('')
+    : '<tr><td colspan="6" style="color:#888;text-align:center;padding:24px;">No events match the selected filters.</td></tr>';
+}
+
+// Wire up filter controls
+document.addEventListener('DOMContentLoaded', () => {
+  ['filter-date-from','filter-date-to','filter-status'].forEach(id => {
+    document.getElementById(id)?.addEventListener('change', renderAllEvents);
+  });
+  document.getElementById('filter-clear-btn')?.addEventListener('click', () => {
+    document.getElementById('filter-date-from').value = '';
+    document.getElementById('filter-date-to').value   = '';
+    document.getElementById('filter-status').value    = '';
+    renderAllEvents();
+  });
+});
+
+async function loadEventSelects() {
+  const events = await API.get('/api/events');
+  const approved = events.filter ? events : [];
+
+  const makeOptions = (selectId) => {
+    const sel = document.getElementById(selectId);
+    sel.innerHTML = approved.length
+      ? approved.map(e => `<option value="${e.id}">${e.title} (${formatDate(e.event_date)})</option>`).join('')
+      : '<option>No approved events</option>';
+  };
+
+  makeOptions('scanner-event');
+  makeOptions('report-event-select');
+
+  document.getElementById('report-event-select').addEventListener('change', loadAttendanceReport);
+  if (approved.length) loadAttendanceReport();
+}
+
+document.getElementById('checkin-btn').addEventListener('click', checkIn);
+document.getElementById('ticket-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') checkIn();
+});
+
+async function checkIn() {
+  const code    = document.getElementById('ticket-input').value.trim().toUpperCase();
+  const eventId = document.getElementById('scanner-event').value;
+  const result  = document.getElementById('check-result');
+
+  if (!code || code.length < 8) {
+    result.className = 'check-result fail';
+    result.textContent = 'Please enter a valid ticket code.';
+    return;
+  }
+
+  const res = await API.patch('/api/events/' + eventId + '/attend', { ticketCode: code });
+
+  if (res.ok) {
+    result.className = 'check-result ok';
+    result.innerHTML = `✓ Checked in: <strong>${res.user.full_name}</strong> (${res.user.student_id})`;
+    document.getElementById('ticket-input').value = '';
+    document.getElementById('ticket-input').focus();
+    loadScannerStats(eventId);
+  } else {
+    result.className = 'check-result fail';
+    result.textContent = '✗ ' + res.message;
+  }
+}
+
+async function loadScannerStats(eventId) {
+  const data = await API.get('/api/admin/events/' + eventId + '/attendance');
+  document.getElementById('scanner-stats').textContent =
+    `Checked in: ${data.attended} / ${data.total} registered`;
+}
+
+document.getElementById('scanner-event').addEventListener('change', () => {
+  loadScannerStats(document.getElementById('scanner-event').value);
+});
+
+async function loadAttendanceReport() {
+  const eventId = document.getElementById('report-event-select').value;
+  if (!eventId) return;
+  const data = await API.get('/api/admin/events/' + eventId + '/attendance');
+  const el   = document.getElementById('attendance-report-content');
+
+  el.innerHTML = `
+    <div class="stat-row" style="max-width:480px;margin-bottom:24px;">
+      <div class="stat-card"><div class="number">${data.total}</div><div class="label">Registered</div></div>
+      <div class="stat-card"><div class="number" style="color:#1e8449;">${data.attended}</div><div class="label">Attended</div></div>
+      <div class="stat-card"><div class="number" style="color:#c0392b;">${data.absent}</div><div class="label">Absent</div></div>
+    </div>
+    <div class="table-wrap card">
+      <table>
+        <thead><tr><th>Student ID</th><th>Name</th><th>Ticket</th><th>Status</th><th>Registered</th></tr></thead>
+        <tbody>
+          ${data.list.map(r => `
+            <tr>
+              <td style="font-family:monospace;">${r.student_id}</td>
+              <td>${r.full_name}</td>
+              <td style="font-family:monospace;font-size:12px;">${r.ticket_code}</td>
+              <td>${r.attended
+                ? '<span class="badge badge-approved">Attended</span>'
+                : '<span class="badge badge-pending">Absent</span>'}</td>
+              <td style="font-size:12px;color:#888;">${r.registered_at.slice(0,10)}</td>
+            </tr>`).join('')}
+        </tbody>
+      </table>
+    </div>
+  `;
+}
+
+async function loadFinance() {
+  const data = await API.get('/api/admin/finance');
+  const el   = document.getElementById('finance-summary');
+
+  if (!data.length) {
+    el.innerHTML = '<p style="color:#888;">No ticketed events yet.</p>';
+    return;
+  }
+
+  const totalRevenue = data.reduce((s, f) => s + (f.total_collected || 0), 0);
+
+  el.innerHTML = `
+    <div class="stat-row" style="margin-bottom:28px;">
+      <div class="stat-card">
+        <div class="number">${formatCurrency(totalRevenue)}</div>
+        <div class="label">Total collected</div>
+      </div>
+      <div class="stat-card">
+        <div class="number">${data.reduce((s,f) => s + (f.paid_count||0), 0)}</div>
+        <div class="label">Paid registrations</div>
+      </div>
+      <div class="stat-card">
+        <div class="number">${data.length}</div>
+        <div class="label">Ticketed events</div>
+      </div>
+    </div>
+    <div class="table-wrap card">
+      <table>
+        <thead><tr>
+          <th>Event</th><th>Date</th><th>Price</th>
+          <th>Registrations</th><th>Paid</th><th>Revenue</th><th>Details</th>
+        </tr></thead>
+        <tbody>
+          ${data.map(f => `
+            <tr>
+              <td><strong>${f.title}</strong></td>
+              <td>${formatDate(f.event_date)}</td>
+              <td>${formatCurrency(f.ticket_price)}</td>
+              <td>${f.registrations}</td>
+              <td>${f.paid_count}</td>
+              <td style="color:#1e8449;font-weight:bold;">${formatCurrency(f.total_collected)}</td>
+              <td>
+                <button class="btn btn-sm" onclick="loadPaymentDetails(${f.id}, '${f.title}', this)">
+                  View payments
+                </button>
+              </td>
+            </tr>`).join('')}
+        </tbody>
+      </table>
+    </div>
+    <div id="payment-details" style="margin-top:28px;"></div>
+  `;
+}
+
+async function loadPaymentDetails(eventId, title, btn) {
+  btn.textContent = 'Loading...';
+  const payments = await API.get('/api/admin/finance/' + eventId);
+  btn.textContent = 'View payments';
+
+  const el = document.getElementById('payment-details');
+  if (!payments.length) {
+    el.innerHTML = '<p style="color:#888;margin-top:12px;">No payments recorded for this event.</p>';
+    return;
+  }
+
+  el.innerHTML = `
+    <h3 style="margin-bottom:16px;">Payments — ${title}</h3>
+    <div class="table-wrap card">
+      <table>
+        <thead><tr>
+          <th>Student</th><th>ID</th><th>Ticket</th>
+          <th>Amount</th><th>Method</th><th>Reference</th><th>Date</th>
+        </tr></thead>
+        <tbody>
+          ${payments.map(p => `
+            <tr>
+              <td>${p.full_name}</td>
+              <td style="font-family:monospace;font-size:12px;">${p.student_id}</td>
+              <td style="font-family:monospace;font-size:12px;">${p.ticket_code}</td>
+              <td style="color:#1e8449;font-weight:bold;">${formatCurrency(p.amount)}</td>
+              <td>${p.method}</td>
+              <td style="font-size:12px;">${p.reference_no || '–'}</td>
+              <td style="font-size:12px;color:#888;">${p.paid_at.slice(0,10)}</td>
+            </tr>`).join('')}
+        </tbody>
+      </table>
+    </div>
+  `;
+}
+
+// cashier now single-step
+
+
+
+
+async function loadPaymentReviews() {
+  const reviews = await API.get('/api/admin/payments/pending');
+  const el      = document.getElementById('payment-reviews-list');
+
+  // Update badge
+  const badge = document.getElementById('pending-pay-count');
+  if (reviews.length > 0) {
+    badge.textContent = reviews.length;
+    badge.classList.remove('hidden');
+  } else {
+    badge.classList.add('hidden');
+  }
+
+  if (!reviews.length) {
+    el.innerHTML = `<p style="color:#888;">No pending payments to review.</p>`;
+    return;
+  }
+
+  el.innerHTML = reviews.map(p => `
+    <div class="card" style="margin-bottom:16px;" id="pay-card-${p.id}">
+      <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:16px;">
+        <div>
+          <h3 style="margin-bottom:4px;">${p.event_title}</h3>
+          <p style="font-size:13px;color:#666;">${formatDate(p.event_date)}</p>
+        </div>
+        <span style="font-size:20px;font-weight:bold;color:#1e8449;">${formatCurrency(p.amount)}</span>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;font-size:14px;margin-bottom:16px;">
+        <div><strong>Student</strong><br>${p.full_name}</div>
+        <div><strong>Student ID</strong><br><span style="font-family:monospace;">${p.student_id}</span></div>
+        <div><strong>Reference #</strong><br>
+          <span style="font-family:monospace;font-size:15px;font-weight:bold;color:#1a5276;">${p.reference_no}</span>
+        </div>
+        <div><strong>Submitted</strong><br>${new Date(p.paid_at).toLocaleString('en-PH',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})}</div>
+      </div>
+      ${p.screenshot ? `
+        <div style="margin-bottom:16px;">
+          <p style="font-size:13px;color:#888;margin-bottom:6px;">Transaction screenshot:</p>
+          <img src="/api/admin/payments/screenshot/${p.screenshot}" alt="Receipt screenshot"
+               style="max-width:100%;max-height:220px;object-fit:contain;border-radius:8px;border:1px solid #eee;cursor:pointer;"
+               onclick="window.open('/api/admin/payments/screenshot/${p.screenshot}','_blank')">
+        </div>` : `
+        <p style="font-size:13px;color:#aaa;margin-bottom:16px;">No screenshot uploaded — verify in your GCash app.</p>`}
+      <div style="background:#fef9e7;border:1px solid #f0c040;border-radius:8px;padding:12px;margin-bottom:16px;font-size:13px;color:#7d6608;">
+        Open your GCash app → Transaction History → confirm reference <strong>${p.reference_no}</strong> exists and amount is <strong>${formatCurrency(p.amount)}</strong> before approving.
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-start;">
+        <button class="btn btn-green" onclick="reviewPayment(${p.id},'approve',this)">✓ Approve — payment verified</button>
+        <div style="display:flex;gap:8px;flex:1;min-width:200px;">
+          <input type="text" id="reject-reason-${p.id}" placeholder="Reason for rejection (optional)"
+                 style="flex:1;padding:8px 12px;border:1px solid #ddd;border-radius:6px;font-size:13px;font-family:inherit;">
+          <button class="btn btn-danger" onclick="reviewPayment(${p.id},'reject',this)">✗ Reject</button>
+        </div>
+      </div>
+    </div>
+  `).join('');
+}
+
+document.getElementById('cashier-confirm-btn').addEventListener('click', async () => {
+  const code   = document.getElementById('cashier-code').value.trim().toUpperCase();
+  const result = document.getElementById('cashier-result');
+  if (!code) { result.innerHTML='<div class="alert alert-error">Please enter a ticket code.</div>'; return; }
+  const btn = document.getElementById('cashier-confirm-btn');
+  btn.disabled = true; btn.textContent = 'Processing...';
+  const res = await API.post('/api/admin/payments/inperson', { ticketCode: code });
+  if (res.ok) {
+    result.innerHTML = `<div class="alert alert-success">✓ Confirmed for <strong>${res.reg.full_name}</strong> (${res.reg.student_id}) — ${res.reg.title}</div>`;
+    document.getElementById('cashier-code').value = '';
+    toast('Payment confirmed.');
+    loadFinance();
+  } else {
+    result.innerHTML = `<div class="alert alert-error">${res.message}</div>`;
+  }
+  btn.disabled = false; btn.textContent = '✓ Confirm Cash Payment';
+});
+document.getElementById('cashier-code').addEventListener('keydown', e => {
+  if (e.key === 'Enter') document.getElementById('cashier-confirm-btn').click();
+});
+
+async function reviewPayment(id, action, btn) {
+  const reason = document.getElementById('reject-reason-' + id)?.value.trim() || '';
+  if (action === 'reject' && !confirm('Reject this payment? The student will be notified and their status reset to unpaid.')) return;
+  btn.disabled = true;
+  const res = await API.patch('/api/admin/payments/' + id + '/review', { action, reject_reason: reason });
+  if (res.ok) {
+    toast(action === 'approve' ? 'Payment approved — ticket issued.' : 'Payment rejected.');
+    document.getElementById('pay-card-' + id).remove();
+    loadPaymentReviews();
+    loadOverview();
+    // Show empty message if no more cards
+    const remaining = document.querySelectorAll('[id^="pay-card-"]');
+    if (!remaining.length)
+      document.getElementById('payment-reviews-list').innerHTML = '<p style="color:#888;">No pending payments to review.</p>';
+  } else {
+    toast(res.message, 'error');
+    btn.disabled = false;
+  }
+}
+
+window.reviewPayment = reviewPayment;
+
+async function changeTitle(id, title) {
+  const res = await API.patch('/api/admin/users/' + id + '/title', { title });
+  if (res.ok) toast('Title updated to ' + title);
+  else toast(res.message, 'error');
+}
+
+async function loadOrganizerApps() {
+  const apps  = await API.get('/api/admin/organizer-applications');
+  const el    = document.getElementById('org-apps-list');
+  const badge = document.getElementById('pending-org-count');
+  const pending = apps.filter(a => a.status === 'pending').length;
+
+  if (pending > 0) { badge.textContent = pending; badge.classList.remove('hidden'); }
+  else badge.classList.add('hidden');
+
+  if (!apps.length) { el.innerHTML = '<p style="color:#888;">No organizer applications yet.</p>'; return; }
+
+  el.innerHTML = apps.map(a => `
+    <div class="card" style="margin-bottom:16px;opacity:${a.status !== 'pending' ? '.7' : '1'};" id="org-app-${a.id}">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px;margin-bottom:12px;">
+        <div>
+          <h3 style="margin-bottom:2px;">${a.full_name}
+            <span class="badge badge-academic" style="margin-left:6px;font-size:11px;vertical-align:middle;">${a.title}</span>
+          </h3>
+          <p style="font-size:13px;color:#888;">${a.student_id} • ${a.email}</p>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <span class="badge ${a.status==='pending'?'badge-pending':a.status==='approved'?'badge-approved':'badge-rejected'}">
+            ${a.status}
+          </span>
+          <span style="font-size:12px;color:#aaa;">${new Date(a.created_at).toLocaleDateString('en-PH')}</span>
+        </div>
+      </div>
+      <div style="font-size:14px;margin-bottom:10px;">
+        <strong>Why they want to be an organizer:</strong>
+        <p style="color:#555;margin-top:4px;">${a.reason}</p>
+      </div>
+      ${a.experience ? `<div style="font-size:14px;margin-bottom:12px;">
+        <strong>Experience:</strong>
+        <p style="color:#555;margin-top:4px;">${a.experience}</p>
+      </div>` : ''}
+      ${a.status === 'pending' ? `
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-start;margin-top:4px;">
+          <button class="btn btn-green" onclick="reviewOrgApp(${a.id},'approve',this)">✓ Approve</button>
+          <div style="display:flex;gap:8px;flex:1;min-width:200px;">
+            <input type="text" id="org-reject-${a.id}" placeholder="Reason (optional)"
+                   style="flex:1;padding:7px 12px;border:1px solid #ddd;border-radius:6px;font-size:13px;font-family:inherit;">
+            <button class="btn btn-danger" onclick="reviewOrgApp(${a.id},'reject',this)">✗ Reject</button>
+          </div>
+        </div>` : a.reject_note
+        ? `<p style="font-size:13px;color:#c0392b;margin-top:4px;">Rejection note: ${a.reject_note}</p>`
+        : ''}
+    </div>
+  `).join('');
+}
+
+async function reviewOrgApp(id, action, btn) {
+  const note = document.getElementById('org-reject-' + id)?.value.trim() || '';
+  btn.disabled = true;
+  const res = await API.patch('/api/admin/organizer-applications/' + id + '/review',
+    { action, reject_note: note });
+  if (res.ok) {
+    toast(action === 'approve' ? 'Application approved — user is now an organizer.' : 'Application rejected.');
+    loadOrganizerApps();
+    loadUsers();
+  } else { toast(res.message, 'error'); btn.disabled = false; }
+}
+window.reviewOrgApp = reviewOrgApp;
+
+async function loadMessages() {
+  const msgs  = await API.get('/api/messages');
+  const el    = document.getElementById('messages-list');
+  const badge = document.getElementById('open-msg-count');
+  const open  = msgs.filter(m => m.status === 'open').length;
+
+  if (open > 0) { badge.textContent = open; badge.classList.remove('hidden'); }
+  else badge.classList.add('hidden');
+
+  if (!msgs.length) { el.innerHTML = '<p style="color:#888;">No messages yet.</p>'; return; }
+
+  const typeColors = { general:'badge-academic', report:'badge-rejected', payment:'badge-ticketed',
+                       event:'badge-schoolwide', technical:'badge-pending' };
+  el.innerHTML = `
+    <div class="table-wrap card">
+      <table>
+        <thead><tr><th>From</th><th>Subject</th><th>Type</th><th>Replies</th><th>Status</th><th>Date</th><th></th></tr></thead>
+        <tbody>
+          ${msgs.map(m => `
+            <tr style="${m.status==='open'?'':'opacity:.6;'}">
+              <td>${m.sender_name}<br><span style="font-size:11px;color:#aaa;">${m.title||''}</span></td>
+              <td><strong>${m.subject}</strong></td>
+              <td><span class="badge ${typeColors[m.type]||''}">${m.type}</span></td>
+              <td>${m.reply_count}</td>
+              <td><span class="badge ${m.status==='open'?'badge-pending':'badge-approved'}">${m.status}</span></td>
+              <td style="font-size:12px;color:#888;">${new Date(m.created_at).toLocaleDateString('en-PH')}</td>
+              <td><button class="btn btn-sm" onclick="openThread(${m.id})">Open</button></td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+    </div>
+  `;
+}
+
+async function openThread(msgId) {
+  const { message: msg, replies } = await API.get('/api/messages/' + msgId + '/replies');
+  const el = document.getElementById('message-thread');
+  el.innerHTML = `
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:20px;">
+        <div>
+          <h3 style="margin-bottom:4px;">${msg.subject}</h3>
+          <p style="font-size:13px;color:#888;">From: ${msg.from_user} — ${new Date(msg.created_at).toLocaleString('en-PH')}</p>
+        </div>
+        ${msg.status === 'open'
+          ? `<button class="btn btn-sm btn-green" onclick="resolveMsg(${msg.id})">Mark resolved</button>`
+          : `<span class="badge badge-approved">Resolved</span>`}
+      </div>
+      <div style="background:#f9f9f9;border-radius:8px;padding:16px;margin-bottom:20px;font-size:14px;color:#444;">
+        ${msg.body.replace(/\n/g,'<br>')}
+      </div>
+      ${replies.map(r => `
+        <div style="padding:12px 16px;border-radius:8px;margin-bottom:10px;
+                    background:${r.role==='admin'?'#eaf4fb':'#f9f9f9'};
+                    border:1px solid ${r.role==='admin'?'#a9cce3':'#eee'};">
+          <p style="font-size:12px;color:#888;margin-bottom:6px;">
+            <strong>${r.full_name}</strong> ${r.role==='admin'?'(Admin)':''} ·
+            ${new Date(r.created_at).toLocaleString('en-PH')}
+          </p>
+          <p style="font-size:14px;">${r.body.replace(/\n/g,'<br>')}</p>
+        </div>
+      `).join('')}
+      ${msg.status === 'open' ? `
+        <div style="margin-top:16px;border-top:1px solid #eee;padding-top:16px;">
+          <textarea id="admin-reply-body" rows="3" placeholder="Write a reply..."
+            style="width:100%;padding:10px;border:1px solid #ddd;border-radius:6px;font-family:inherit;font-size:14px;resize:vertical;margin-bottom:10px;"></textarea>
+          <button class="btn btn-fill" id="admin-reply-btn" onclick="sendAdminReply(${msg.id})">Send reply</button>
+        </div>` : ''}
+    </div>
+  `;
+  el.scrollIntoView({ behavior: 'smooth' });
+}
+
+async function resolveMsg(id) {
+  const res = await API.patch('/api/messages/' + id + '/status', { status: 'resolved' });
+  if (res.ok) { toast('Marked as resolved.'); loadMessages(); openThread(id); }
+  else toast(res.message, 'error');
+}
+
+async function sendAdminReply(msgId) {
+  const body = document.getElementById('admin-reply-body').value.trim();
+  if (!body) { toast('Reply cannot be empty.', 'error'); return; }
+  const btn = document.getElementById('admin-reply-btn');
+  btn.disabled = true; btn.textContent = 'Sending...';
+  const res = await API.post('/api/messages/' + msgId + '/reply', { body });
+  if (res.ok) { toast('Reply sent.'); openThread(msgId); }
+  else { toast(res.message, 'error'); btn.disabled = false; btn.textContent = 'Send reply'; }
+}
+
+window.openThread   = openThread;
+window.resolveMsg   = resolveMsg;
+window.sendAdminReply = sendAdminReply;
+
+window.viewID = function(userId) {
+  const overlay = document.createElement('div');
+  overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px;';
+  overlay.innerHTML = `
+    <div style="background:#fff;border-radius:12px;padding:24px;max-width:520px;width:100%;position:relative;">
+      <button onclick="this.closest('div').parentElement.remove()"
+        style="position:absolute;top:14px;right:14px;background:none;border:none;font-size:20px;cursor:pointer;color:#888;line-height:1;">✕</button>
+      <h3 style="margin-bottom:16px;">School ID photo</h3>
+      <img src="/api/admin/users/${userId}/id-image" alt="School ID"
+        style="width:100%;border-radius:8px;border:1px solid #eee;display:block;"
+        onerror="this.replaceWith(Object.assign(document.createElement('p'),{textContent:'Image could not be loaded.',style:'color:#c0392b;font-size:14px;'}))">
+    </div>
+  `;
+  overlay.addEventListener('click', e => { if (e.target === overlay) overlay.remove(); });
+  document.body.appendChild(overlay);
+};
+
+init();
+</script>
+</body>
+</html>
